@@ -153,11 +153,18 @@ def main():
     ap.add_argument("--exploit-frac", type=float, default=0.25, help="fraction of the population replaced per generation")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--stream", action="store_true", help="3-D viewer: the current best policy drives live")
-    ap.add_argument("--stream-port", type=int, default=8765)
-    ap.add_argument("--http-port", type=int, default=8000)
+    ap.add_argument("--stream-port", type=int, default=None, help="default 8765, or KART_RL_PORT_BASE + 1")
+    ap.add_argument("--http-port", type=int, default=None, help="default 8000, or KART_RL_PORT_BASE (0 = off)")
     ap.add_argument("--no-open", action="store_true")
     args = ap.parse_args()
 
+    from kart_rl import multiuser
+
+    if args.stream_port is None:
+        args.stream_port = multiuser.ws_port()
+    if args.http_port is None:
+        args.http_port = multiuser.http_port()
+    args.n_envs = multiuser.clamp_envs(args.n_envs, per=args.workers, what="n_envs per worker")
     cfg = yaml.safe_load(Path(args.config).read_text())
     cfg["n_envs"] = args.n_envs
     cfg["ppo"]["lr_schedule"] = "constant"  # PBT adapts the learning rate itself

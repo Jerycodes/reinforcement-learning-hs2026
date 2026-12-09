@@ -157,10 +157,11 @@ def main():
     ap.add_argument("--stream", action="store_true",
                     help="open the 3-D viewer: one kart drives the current policy live (ws://localhost:8765)")
     ap.add_argument("--stream-all", action="store_true", help="with --stream: also show all parallel training envs")
-    ap.add_argument("--stream-port", type=int, default=8765)
+    ap.add_argument("--stream-port", type=int, default=None, help="default 8765, or KART_RL_PORT_BASE + 1")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override any config value, e.g. --set ppo.learning_rate=1e-4")
-    ap.add_argument("--http-port", type=int, default=8000, help="viewer http port (with --stream)")
+    ap.add_argument("--http-port", type=int, default=None,
+                    help="viewer http port with --stream (default 8000, or KART_RL_PORT_BASE; 0 = off)")
     ap.add_argument("--no-open", action="store_true", help="with --stream: do not open the browser")
     args = ap.parse_args()
 
@@ -172,8 +173,13 @@ def main():
         cfg["n_envs"] = args.n_envs
     if args.seed is not None:
         cfg["seed"] = args.seed
-    if args.threads:
-        torch.set_num_threads(args.threads)
+    from kart_rl import multiuser
+
+    if args.stream_port is None:
+        args.stream_port = multiuser.ws_port()
+    if args.http_port is None:
+        args.http_port = multiuser.http_port()
+    multiuser.apply_torch_threads(args.threads)
     for item in args.set:
         key, _, val = item.partition("=")
         d = cfg
@@ -183,6 +189,7 @@ def main():
         d[parts[-1]] = yaml.safe_load(val)
     p = cfg["ppo"]
     run_dir = Path("runs") / cfg["run_name"]
+    cfg["n_envs"] = multiuser.clamp_envs(int(cfg["n_envs"]))   # KART_RL_MAX_ENVS on shared machines
     (run_dir / "checkpoints").mkdir(parents=True, exist_ok=True)
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     writer = SummaryWriter(str(run_dir / "tensorboard"))

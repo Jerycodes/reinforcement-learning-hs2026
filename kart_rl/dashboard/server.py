@@ -33,6 +33,8 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+from kart_rl import multiuser
+
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "train" / "configs"
 RUNS_DIR = ROOT / "runs"
@@ -47,7 +49,7 @@ SCHEMA = [
         {"key": "total_timesteps", "label": "Trainingsschritte", "type": "int", "min": 100000, "max": 200000000, "step": 100000,
          "help": "Wie lange trainiert wird. 3 Mio = Kurztest (~7 min auf einem M-Mac), 30 Mio = ausgelernt (~1 h). Mehr als 30 Mio brachte in Phase 1 nur noch Zehntel."},
         {"key": "n_envs", "label": "Parallele Umgebungen", "type": "int", "min": 1, "max": 32, "step": 1,
-         "help": "Etwa so viele wie CPU-Kerne. Mehr = schneller sammeln, ändert das Lernen kaum."},
+         "help": "Etwa so viele wie CPU-Kerne (auf einem geteilten Rechner: dein Budget KART_RL_MAX_ENVS). Mehr = schneller sammeln, ändert das Lernen kaum."},
         {"key": "seed", "label": "Seed", "type": "int", "min": 0, "max": 9999, "step": 1,
          "help": "Zufalls-Startwert. Gleiche Config mit 2–3 Seeds laufen lassen zeigt, wie stark Ergebnisse streuen."},
     ]},
@@ -228,23 +230,23 @@ class Experiments:
 
     def __init__(self):
         self.procs: dict[str, dict] = {}
-        self.next_ws = 8765
+        self.pool = multiuser.ws_pool()   # 8765… or the personal block (KART_RL_PORT_BASE + 10…29)
+        self.next_idx = 0
 
     def _take_port(self) -> int:
-        """Next websocket port that is not in use (skips e.g. a live server started by hand)."""
-        import socket
-
-        while True:
-            port = self.next_ws
-            self.next_ws += 1
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                try:
-                    sock.bind(("127.0.0.1", port))
-                    return port
-                except OSError:
-                    continue
+        """Next free websocket port of the pool, round robin (ports of finished runs are reused;
+        ports taken by other programs or other users are skipped)."""
+        for k in range(len(self.pool)):
+            port = self.pool[(self.next_idx + k) % len(self.pool)]
+            if multiuser.port_free(port):
+                self.next_idx = (self.next_idx + k + 1) % len(self.pool)
+                return port
+        raise RuntimeError(f"alle Websocket-Ports {self.pool.start}–{self.pool.stop - 1} belegt – "
+                           "laufende Viewer/Server beenden")
 
     def start(self, name: str, cfg: dict, trainer: str, stream: bool, extra: dict) -> dict:
+        workers = int(extra.get("workers", 4)) if trainer == "pbt" else 1
+        cfg["n_envs"] = multiuser.clamp_envs(int(cfg.get("n_envs", 8)), per=workers)
         run_dir = RUNS_DIR / name
         run_dir.mkdir(parents=True, exist_ok=True)
         cfg_path = CONFIG_DIR / f"{name}.yaml"
@@ -394,7 +396,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             from kart_rl.evaluation import load_reference_lap_times
 
             return self._json({"schema": SCHEMA, "base": base, "tips": TIPS, "configs": load_configs(),
-                               "cpu_count": os.cpu_count(), "references": load_reference_lap_times(),
+                               "cpu_count": os.cpu_count(), "max_envs": multiuser.max_envs(),
+                               "multiuser": multiuser.summary(), "references": load_reference_lap_times(),
                                "defaults": schema_defaults()})
         if u.path == "/api/runs":
             return self._json(list_runs(self.exps))
@@ -463,14 +466,17 @@ def main():
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--port", type=int, default=None, help="default 8080, or KART_RL_PORT_BASE + 80")
     ap.add_argument("--no-open", action="store_true")
     args = ap.parse_args()
+    if args.port is None:
+        args.port = multiuser.dashboard_port()
     Handler.exps = Experiments()
     handler = functools.partial(Handler, directory=str(ROOT))
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     url = f"http://localhost:{args.port}/"
     print(f"Kart-RL Dashboard: {url}   (Ctrl+C beendet nur das Dashboard, laufende Trainings laufen weiter)")
+    print(f"  {multiuser.summary()}")
     if not args.no_open:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

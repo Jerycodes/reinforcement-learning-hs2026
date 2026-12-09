@@ -28,6 +28,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecMonitor, VecNormalize
 
+from kart_rl import multiuser
 from kart_rl.envs import KartLapEnv, LapEnvConfig
 from kart_rl.evaluation import evaluate_lap_time, load_reference_lap_times
 
@@ -261,14 +262,22 @@ def main():
     ap.add_argument("--subproc", action="store_true", default=None, help="force SubprocVecEnv")
     ap.add_argument("--no-subproc", dest="subproc", action="store_false")
     ap.add_argument("--stream", action="store_true",
-                    help="open the 3-D viewer: one kart drives the current policy live (ws://localhost:8765)")
+                    help="open the 3-D viewer: one kart drives the current policy live")
     ap.add_argument("--stream-all", action="store_true", help="with --stream: also show all parallel training envs")
-    ap.add_argument("--stream-port", type=int, default=8765)
+    ap.add_argument("--stream-port", type=int, default=None,
+                    help="websocket port (default 8765, or KART_RL_PORT_BASE + 1)")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override any config value, e.g. --set ppo.learning_rate=1e-4 --set env.n_lidar=31")
-    ap.add_argument("--http-port", type=int, default=8000, help="viewer http port (with --stream)")
+    ap.add_argument("--http-port", type=int, default=None,
+                    help="viewer http port with --stream (default 8000, or KART_RL_PORT_BASE; 0 = no http server)")
     ap.add_argument("--no-open", action="store_true", help="with --stream: do not open the browser")
+    ap.add_argument("--threads", type=int, default=None,
+                    help="PyTorch threads for the PPO update (default: KART_RL_THREADS / KART_RL_MAX_ENVS / all cores)")
     args = ap.parse_args()
+    if args.stream_port is None:
+        args.stream_port = multiuser.ws_port()
+    if args.http_port is None:
+        args.http_port = multiuser.http_port()
 
     cfg = yaml.safe_load(Path(args.config).read_text())
     if args.run_name:
@@ -280,12 +289,16 @@ def main():
     if args.seed is not None:
         cfg["seed"] = args.seed
     apply_overrides(cfg, args.set)
+    cfg["n_envs"] = multiuser.clamp_envs(int(cfg["n_envs"]))   # KART_RL_MAX_ENVS on shared machines
     run_dir = Path("runs") / cfg["run_name"]
     (run_dir / "checkpoints").mkdir(parents=True, exist_ok=True)
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
 
     env_cfg = cfg.get("env", {})
     n_envs = int(cfg["n_envs"])
+    threads = multiuser.apply_torch_threads(args.threads)
+    if threads:
+        print(f"torch threads: {threads}")
     use_subproc = args.subproc if args.subproc is not None else n_envs > 1
     fns = [make_env_fn(env_cfg, int(cfg["seed"]), i) for i in range(n_envs)]
     vec = SubprocVecEnv(fns) if use_subproc else DummyVecEnv(fns)
