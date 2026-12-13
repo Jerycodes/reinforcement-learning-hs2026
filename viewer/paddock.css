@@ -62,3 +62,9 @@ body:not(.on-track) #raceMap,#raceMap[hidden]{display:none}
 .opening-shot #paddock{visibility:hidden}
 #raceSound{position:fixed;right:12px;top:52px;z-index:14;background:#102028ed;color:white;border-radius:8px;padding:6px 10px;font:13px system-ui}
 #raceSound summary{cursor:pointer}#raceSound label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+#modeInfo{display:block;margin-top:6px;color:#bbcdca;max-width:42ch}
+#modeBadge{margin:0 0 6px}#modeBadge b{color:#ffb000}
+.ki #modeBadge b{color:#3fd0ff}
+#kiNote{color:#3fd0ff;margin:8px 0 0}
+#trackToast{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:9;background:#121f26ed;color:#faf8ec;border-left:5px solid #d4ff51;border-radius:0 10px 10px 0;padding:10px 18px;font:600 16px Roboto,"Segoe UI",sans-serif}
+#trackToast[hidden]{display:none}

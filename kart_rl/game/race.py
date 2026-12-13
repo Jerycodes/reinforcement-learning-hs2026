@@ -17,6 +17,10 @@ from .driver import GAME_ENV, KeyboardDriver, Racer
 ROOT = Path(__file__).resolve().parents[2]
 
 RULES = "KartArcade-v2"
+MODES = ("arcade", "ki")
+KI_DT = 0.05  # training step of phase1 policies (20 Hz)
+KI_TRACK = "race_inn_roggwil"
+KI_KEYBOARD = (2.2, 8.0, 18)  # steer build-up, steer return, throttle rate for human players
 BOT_LEVELS = {"Club": 0.76, "Sport": 0.90, "Pro": 1.0}
 
 AVATARS = ("Fuchs", "Panda", "Luchs", "Drache")
@@ -76,6 +80,53 @@ class ArcadeKart(Kart):
         y += (vx * math.sin(yaw) + vy * math.cos(yaw)) * dt
         self.state[:] = (x, y, yaw, vx, vy, yaw_rate, steer * self.p.max_steer)
         self.last = {"ax": acceleration, "ay": vx * yaw_rate}
+
+
+class TrainingKart(Kart):
+    """Training physics (default KartParams) with the attributes the race rules expect.
+
+    Car and tyre are only remembered for the paddock display; drift and boost do nothing.
+    Human players get a calm keyboard response (KI_KEYBOARD) and a stability aid (``assist``);
+    the physics stays identical to the policy's kart.
+    """
+
+    modern = True
+
+    def __init__(self, arcade_input=False):
+        super().__init__(KartParams())
+        self.arcade_input = arcade_input  # humans: same soft-centre steering curve as ArcadeKart
+        self.drifting = self.boosting = False
+        self.configure("Club", "Standard")
+
+    # Stability aid for keyboard players. It only shapes the input, the physics stays the policy's.
+    # Tuned on held-key manoeuvres (no spin up to 17 m/s) without costing the raceline driver time.
+    SLIP_OK = math.radians(4)  # body slip from which the aid steps in
+    COUNTER_STEER = 2.0  # steering command per radian of slip, towards the slide
+    STEER_FADE = 0.05  # rad of excess slip until the driver's own steering is fully faded out
+    SLIDE_BRAKE = 0.15  # brake limit while sliding (rear-only brakes lock and swing the tail)
+
+    def step(self, steer_cmd, throttle_cmd, dt):
+        if self.arcade_input:
+            steer_cmd, throttle_cmd = self.assist(steer_cmd, throttle_cmd)
+        super().step(steer_cmd, throttle_cmd, dt)
+
+    def assist(self, steer_cmd, throttle_cmd):
+        """Rear-wheel drive, rear-only brakes: throttle or brake in a corner swings the tail out.
+
+        Full steering and braking stay available; only once the kart slides, throttle is cut, the brake
+        limited and the steering turned into the slide, like a stability control.
+        """
+        steer = float(np.clip(steer_cmd, -1, 1))
+        throttle = float(np.clip(throttle_cmd, -1, 1))
+        slip = math.atan2(self.vy, max(self.vx, 1.0))
+        excess = abs(slip) - self.SLIP_OK
+        if excess > 0:
+            throttle = min(max(throttle, -self.SLIDE_BRAKE), 0.0)
+            steer = steer * max(0.0, 1 - excess / self.STEER_FADE) + self.COUNTER_STEER * slip
+        return float(np.clip(steer, -1, 1)), throttle
+
+    def configure(self, car, tyre):
+        self.car, self.tyre = car, tyre
 
 
 @dataclass
@@ -226,16 +277,24 @@ class Player:
 
 
 class RaceRoom:
-    def __init__(self, laps=3, max_players=5, results_path=None, *, legacy=False, previous=False):
+    def __init__(
+        self, laps=3, max_players=5, results_path=None, *, legacy=False, previous=False, mode="arcade",
+        ki_policy=None,
+    ):
+        if mode not in MODES:
+            raise ValueError("Unbekannter Modus.")
+        self.mode = mode
+        self.ki_policy = ki_policy  # obs -> (steer, throttle), only used in mode "ki"
         self.previous = previous
         self.legacy = legacy
-        self.laps, self.max_players = laps, max_players
+        self.laps, self.max_players = laps, (min(max_players, 3) if mode == "ki" else max_players)
         self.players = {}
         self.counter = 0
         self.host_id = None
         self.phase, self.elapsed, self.countdown = "lobby", 0.0, 0.0
-        self.dt = 1 / 30
+        self.dt = KI_DT if mode == "ki" else 1 / 30
         self.race_id, self.saved = "", False
+        self.aborted = False
         self.contacts = set()
         self.grid = []
         self.departed = []
@@ -266,12 +325,22 @@ class RaceRoom:
                 raise ValueError("Unbekannte Auswahl.")
         self.counter += 1
         pid = f"p{self.counter}"
-        track = "race_inn_roggwil" if self.legacy or self.previous else "roggwil_arcade"
-        racer = Racer(pid, {**GAME_ENV, "track": track, "dt": self.dt, "wall_friction": 0.14})
-        racer.env.record = False
-        racer.env.kart = ArcadeKart(self.legacy, self.previous)
+        if self.mode == "ki":
+            # Same env settings as the classic game mode, so racer.obs is the training observation.
+            # Humans drive the same kart as the policy (equal pace), only their input is shaped like arcade.
+            racer = Racer(pid, {**GAME_ENV, "track": KI_TRACK, "dt": self.dt})
+            racer.env.record = False
+            racer.env.kart = TrainingKart(arcade_input=not bot)
+        else:
+            track = "race_inn_roggwil" if self.legacy or self.previous else "roggwil_arcade"
+            racer = Racer(pid, {**GAME_ENV, "track": track, "dt": self.dt, "wall_friction": 0.14})
+            racer.env.record = False
+            racer.env.kart = ArcadeKart(self.legacy, self.previous)
         player = Player(pid, f"Spieler {self.counter}", COLORS[(self.counter - 1) % len(COLORS)], racer)
-        if racer.env.kart.modern:
+        if self.mode == "ki":
+            # Slower build-up, quick return: short taps give small corrections on the training kart.
+            player.keyboard = KeyboardDriver(*KI_KEYBOARD)
+        elif racer.env.kart.modern:
             player.keyboard = KeyboardDriver(3.0, 6.4, 18)
         player.reset()
         player.waiting = self.phase in ("countdown", "racing")
@@ -282,7 +351,11 @@ class RaceRoom:
             racer.env.kart.configure(profile["car"], profile["tyre"])
         if bot:
             player.avatar = random.choice(AVATARS)
-            player.name = f"Bot {self.counter}"
+            if self.mode == "ki":
+                count = sum(p.bot for p in self.players.values())
+                player.name = "KI (PPO)" if not count else f"KI (PPO) {count + 1}"
+            else:
+                player.name = f"Bot {self.counter}"
         while any(p.name.casefold() == player.name.casefold() for p in self.players.values()):
             player.name += "_"
         self.players[pid] = player
@@ -334,6 +407,7 @@ class RaceRoom:
             player.racer.obs = env._observe()
         self.phase, self.elapsed, self.countdown = "countdown", 0.0, 7.0
         self.race_id, self.saved = uuid.uuid4().hex[:12], False
+        self.aborted = False
         return True
 
     def handle(self, pid, message):
@@ -343,7 +417,9 @@ class RaceRoom:
         kind = message.get("type")
         if kind == "keys":
             player.keyboard.set_keys({key: message.get(key) is True for key in player.keyboard.keys})
-            player.drift, player.boost = message.get("drift") is True, message.get("boost") is True
+            ki = self.mode == "ki"
+            player.drift = not ki and message.get("drift") is True
+            player.boost = not ki and message.get("boost") is True
             player.last_input = time.perf_counter()
         elif kind in ("set_name", "setup", "ready", "bot"):
             if self.phase not in ("lobby", "finished"):
@@ -384,6 +460,13 @@ class RaceRoom:
             action = message.get("action")
             if action == "start_race":
                 self.start(pid)
+            elif action == "abort_race":
+                if pid != self.host_id:
+                    return "Nur der Host kann das Rennen abbrechen."
+                if self.phase in ("countdown", "racing"):
+                    # Unfinished karts count as DNF; an aborted race is not written to the results file.
+                    self.aborted = True
+                    self.finish(save=False)
             elif (
                 action == "respawn"
                 and self.phase == "racing"
@@ -417,18 +500,27 @@ class RaceRoom:
             self.elapsed += self.dt
             active = [p for p in self.players.values() if not p.waiting]
             moving = [p for p in active if p.finish_time is None]
-            actions = [
-                None if not p.bot else bot_policy(p) if bot_policy else rule_action(p, moving) for p in moving
-            ]
+            if self.mode == "ki":
+                actions = [ki_action(p, self.ki_policy) if p.bot else None for p in moving]
+            else:
+                actions = [
+                    None if not p.bot else bot_policy(p) if bot_policy else rule_action(p, moving)
+                    for p in moving
+                ]
             advance_field(moving, actions, self.dt, self.laps, self.elapsed)
             if not active or all(p.finish_time is not None for p in active) or self.elapsed >= 600:
-                self.phase = "finished"
-                entrants = [p.hud() for p in active] + self.departed
-                self.results = self.ranked(entrants)
-                self.save_results()
-                for player in self.players.values():
-                    player.ready = player.bot
+                self.finish()
         return self.message()
+
+    def finish(self, save=True):
+        self.phase, self.countdown = "finished", 0.0
+        active = [p for p in self.players.values() if not p.waiting]
+        self.results = self.ranked([p.hud() for p in active] + self.departed)
+        if save:
+            self.save_results()
+        for player in self.players.values():
+            player.release()
+            player.ready = player.bot
 
     @staticmethod
     def ranked(board):
@@ -450,6 +542,10 @@ class RaceRoom:
             "states": [p.state() for p in self.players.values() if not p.waiting],
             "game": {
                 "arcade": True,
+                "race_mode": self.mode,
+                "aborted": self.aborted,
+                "track": KI_TRACK if self.mode == "ki" else "roggwil_arcade",
+                "max_players": self.max_players,
                 "phase": self.phase,
                 "race_id": self.race_id,
                 "rules": RULES,
@@ -460,7 +556,7 @@ class RaceRoom:
                 "race_laps": self.laps,
                 "players": board,
                 "results": self.results,
-                "policy": "Arcade Multiplayer",
+                "policy": "KI-Rennen (PPO)" if self.mode == "ki" else "Arcade Multiplayer",
             },
         }
 
@@ -476,7 +572,7 @@ class RaceRoom:
                 writer.writerow(["race", "profile", "driver", "laps", "finish_s", "penalty_s"])
             for row in self.results:
                 writer.writerow(
-                    [self.race_id, "arcade", row["name"], row["lap"], row["finish_time"], row["penalty"]]
+                    [self.race_id, self.mode, row["name"], row["lap"], row["finish_time"], row["penalty"]]
                 )
 
 
@@ -497,6 +593,16 @@ def advance_field(players, actions, dt, laps, elapsed):
             env.max_progress = max(peak, env.total_progress)
             p.racer.obs = env._observe()
         p.score(laps, elapsed)
+
+
+def ki_action(player, policy):
+    """Trained lap policy on the training observation; the bot level caps the throttle."""
+    if policy is None:
+        raise RuntimeError("KI-Rennen ohne geladene Policy.")
+    steer, throttle = np.clip(np.asarray(policy(player.racer.obs), dtype=np.float32)[:2], -1, 1)
+    if throttle > 0:
+        throttle *= BOT_LEVELS[player.level]
+    return np.array([steer, throttle, -1, -1], dtype=np.float32)
 
 
 def rule_action(player, opponents=()):

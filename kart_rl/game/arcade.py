@@ -9,19 +9,43 @@ import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
+from zipfile import ZipFile
 
 from websockets.exceptions import ConnectionClosed
 
-from .race import RaceRoom
+from .race import KI_TRACK, RaceRoom
 from .server import ROOT
+
+KI_OBS, KI_ACT = 30, 2  # phase1 lap policies (15 lidar rays, 6 lookaheads)
+
+
+def load_ki_policy(path):
+    """Load a phase1 SB3 policy for the KI race; check the shapes before unpickling anything."""
+    path = Path(path)
+    if not path.is_absolute():
+        path = ROOT / path
+    with ZipFile(path) as archive:
+        metadata = json.loads(archive.read("data"))
+    if (
+        metadata.get("observation_space", {}).get("_shape") != [KI_OBS]
+        or metadata.get("action_space", {}).get("_shape") != [KI_ACT]
+    ):
+        raise ValueError(f"Inkompatibles Modell: {KI_OBS} Beobachtungen und {KI_ACT} Aktionen erforderlich.")
+    from ..agents import load_policy
+
+    policy = load_policy(path, deterministic=True)
+    policy.path = str(path)
+    return policy
 
 
 class RoomService:
-    def __init__(self, laps=3, bot_policy=None):
+    def __init__(self, laps=3, bot_policy=None, ki_policy=None):
         self.rooms = {}
         self.clients = {}
+        self.next_tick = {}
         self.laps = laps
         self.bot_policy = bot_policy
+        self.ki_policy = ki_policy
 
     async def handler(self, ws):
         room = player = token = None
@@ -32,8 +56,13 @@ class RoomService:
             if request.get("type") == "create":
                 if len(self.rooms) >= 32:
                     raise ValueError("Der Server ist voll.")
+                mode = request.get("mode", "arcade")
+                if mode not in ("arcade", "ki"):
+                    raise ValueError("Unbekannter Modus.")
+                if mode == "ki" and self.ki_policy is None:
+                    raise ValueError("KI-Rennen ist auf diesem Server nicht verfügbar (keine Policy geladen).")
                 token = secrets.token_urlsafe(18)
-                room = self.rooms[token] = RaceRoom(self.laps)
+                room = self.rooms[token] = RaceRoom(self.laps, mode=mode, ki_policy=self.ki_policy)
             elif request.get("type") == "join":
                 token = request.get("room")
                 room = self.rooms.get(token) if isinstance(token, str) else None
@@ -50,8 +79,9 @@ class RoomService:
                         "player_id": player.id,
                         "host_id": room.host_id,
                         "driver": player.name,
-                        "track": "roggwil_arcade",
-                        "policy": "Arcade",
+                        "race_mode": room.mode,
+                        "track": KI_TRACK if room.mode == "ki" else "roggwil_arcade",
+                        "policy": "KI-Rennen (PPO)" if room.mode == "ki" else "Arcade",
                         "policies": [],
                         "schema": [],
                     }
@@ -77,16 +107,24 @@ class RoomService:
                 for pid in list(room.players):
                     room.leave(pid)
                 self.rooms.pop(token, None)
+                self.next_tick.pop(token, None)
 
     async def run(self):
         import websockets
 
         while True:
-            start = time.perf_counter()
-            for token, room in self.rooms.items():
+            # Every room advances at its own rate: arcade 30 Hz, KI race 20 Hz (training dt).
+            now = time.perf_counter()
+            for token, room in list(self.rooms.items()):
+                due = self.next_tick.get(token, now)
+                if now < due:
+                    continue
                 payload = json.dumps(room.tick(self.bot_policy), allow_nan=False)
                 websockets.broadcast([ws for ws, key in self.clients.items() if key == token], payload)
-            await asyncio.sleep(max(0.001, 1 / 30 - (time.perf_counter() - start)))
+                # Catch up after a stall instead of running a burst of ticks.
+                self.next_tick[token] = due + room.dt if now - due < 0.25 else now + room.dt
+            wake = min(self.next_tick.values(), default=time.perf_counter() + 1 / 30)
+            await asyncio.sleep(max(0.001, wake - time.perf_counter()))
 
 
 class ArcadeAssets(http.server.SimpleHTTPRequestHandler):
@@ -112,7 +150,14 @@ async def serve(args):
         from ..envs.arcade_env import load_arcade_policy
 
         bot_policy = load_arcade_policy(args.arcade_policy)
-    server = RoomService(args.race_laps, bot_policy)
+    ki_policy = None
+    if getattr(args, "ki_policy", None):
+        try:
+            ki_policy = load_ki_policy(args.ki_policy)
+            print(f"KI-Rennen: Policy {ki_policy.path}", flush=True)
+        except (OSError, ValueError, KeyError, ImportError) as exc:
+            print(f"KI-Rennen nicht verfügbar: {exc}", flush=True)
+    server = RoomService(args.race_laps, bot_policy, ki_policy)
     handler = functools.partial(ArcadeAssets, directory=str(ROOT))
     httpd = http.server.ThreadingHTTPServer((host, args.http), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

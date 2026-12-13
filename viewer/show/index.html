@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kart-RL · Präsentation</title>
+<style>
+  :root { --bg1:#10242a; --bg2:#101a24; --fg:#f8f4e3; --muted:#bbcdca; --lime:#d6ff59; --line:#3d5a5d; --card:#14262d;
+          --c0:#ff5a36; --c1:#3fd0ff; --c2:#ffb000; --c3:#7cff6b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; color:var(--fg);
+    background:radial-gradient(ellipse at 83% 40%,#24444a 0,transparent 50%),linear-gradient(135deg,var(--bg1),var(--bg2) 70%);
+    font:18px/1.45 Roboto,"Segoe UI",-apple-system,sans-serif; }
+  header { position:fixed; inset:0 0 auto 0; height:64px; display:flex; align-items:center; gap:28px; padding:0 3vw;
+    border-bottom:1px solid var(--line); z-index:3; background:#0f1d23e6; }
+  header strong { letter-spacing:.13em; font-style:italic; white-space:nowrap; }
+  header strong i { color:var(--lime); font-style:normal; }
+  nav { display:flex; gap:6px; flex:1; min-width:0; overflow:hidden; }
+  @media (max-width:1150px) { nav button span { display:none; } header { gap:14px; } }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); font:600 15px Roboto,sans-serif;
+    padding:20px 10px 17px; cursor:pointer; white-space:nowrap; }
+  nav button[aria-current=true] { color:var(--fg); border-bottom-color:var(--lime); }
+  nav button b { color:var(--lime); margin-right:6px; }
+  #dashLink { color:var(--muted); font:600 15px Roboto,sans-serif; text-decoration:none; border:1px solid var(--line); border-radius:8px; padding:6px 12px; white-space:nowrap; }
+  #dashLink:hover { color:var(--fg); border-color:var(--lime); }
+  #clock { font:600 15px ui-monospace,Menlo,monospace; color:var(--muted); cursor:pointer; }
+  main { position:absolute; inset:64px 0 0 0; }
+  section { position:absolute; inset:0; display:grid; grid-template-columns:minmax(320px,30%) 1fr; gap:3vw; padding:4vh 3vw 3vh;
+    opacity:0; visibility:hidden; transition:opacity .35s; }
+  section.active { opacity:1; visibility:visible; }
+  .text { display:flex; flex-direction:column; justify-content:center; min-height:0; }
+  .kicker { color:var(--lime); font-weight:800; font-size:13px; letter-spacing:.2em; margin:0 0 10px; }
+  h1 { font:italic 900 clamp(40px,4.6vw,76px)/1 "Arial Black",Roboto,sans-serif; letter-spacing:-.05em; margin:0 0 28px; }
+  ul.points { list-style:none; padding:0; margin:0; display:grid; gap:14px; font-size:clamp(17px,1.5vw,24px); }
+  ul.points li { padding-left:22px; position:relative; }
+  ul.points li::before { content:""; position:absolute; left:0; top:.55em; width:9px; height:9px; background:var(--lime); transform:rotate(45deg); }
+  ul.points small { display:block; color:var(--muted); font-size:.72em; }
+  .stage { position:relative; min-height:0; display:flex; flex-direction:column; gap:14px; }
+  .frame { flex:1; min-height:0; border:1px solid #5c8c88; border-radius:22px; overflow:hidden; background:#0b161b; position:relative; }
+  .frame iframe { width:100%; height:100%; border:0; display:block; }
+  .tag { position:absolute; right:14px; bottom:58px; background:#0f1d23d9; border-radius:9px; padding:6px 12px; font-size:14px; color:var(--muted); pointer-events:none; }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; margin-top:26px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 16px; }
+  .stat b { display:block; font-size:28px; color:var(--lime); }
+  .stat span { color:var(--muted); font-size:14px; }
+  /* chapter 2 */
+  .split2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:14px; flex:1; min-height:0; }
+  .loop { border:1px solid var(--line); border-radius:22px; background:var(--card); padding:10px; display:flex; }
+  .loop svg { width:100%; height:100%; }
+  .loop text { fill:var(--fg); font:600 15px Roboto,sans-serif; }
+  .loop .sub { fill:var(--muted); font-weight:400; font-size:13px; }
+  .loop .head { font:italic 900 21px "Arial Black",Roboto,sans-serif; }
+  /* chapter 3 */
+  .curve { height:40%; min-height:220px; border:1px solid var(--line); border-radius:22px; background:var(--card); padding:6px 10px; position:relative; }
+  .curve svg { width:100%; height:100%; }
+  .curve text { fill:var(--muted); font:13px Roboto,sans-serif; }
+  .curve .pick { cursor:pointer; }
+  .curve .pick text { fill:var(--fg); font-weight:700; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; }
+  .legend button { display:flex; align-items:center; gap:8px; background:var(--card); color:var(--fg); border:1px solid var(--line);
+    border-radius:10px; padding:7px 12px; font:600 15px Roboto,sans-serif; cursor:pointer; }
+  .legend button[aria-pressed=true] { border-color:var(--lime); }
+  .legend i { width:14px; height:14px; border-radius:50%; display:inline-block; }
+  .legend small { color:var(--muted); font-weight:400; }
+  /* chapter 4 */
+  .bars { display:flex; flex-direction:column; justify-content:center; gap:22px; height:100%; padding:2vh 2vw; border:1px solid var(--line); border-radius:22px; background:var(--card); }
+  .bar { display:grid; grid-template-columns:200px 1fr 110px; align-items:center; gap:16px; font-size:20px; }
+  .bar .track { height:44px; background:#0b161b; border-radius:10px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:10px; width:0; transition:width 1.1s cubic-bezier(.2,.8,.2,1); }
+  .bar b { font:700 26px ui-monospace,Menlo,monospace; text-align:right; }
+  .bar.ki { color:var(--lime); }
+  .bar small { display:block; color:var(--muted); font-size:13px; }
+  .note { color:var(--muted); font-size:15px; }
+  .note a { color:var(--lime); }
+  /* chapter 5 */
+  .cta { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; height:100%; border:1px solid var(--line);
+    border-radius:22px; background:repeating-linear-gradient(-38deg,transparent 0 27px,#ffffff09 28px 29px),linear-gradient(145deg,#245454,#263644 75%); text-align:center; padding:4vh 4vw; }
+  .cta a { background:var(--lime); color:#1b2723; text-decoration:none; font:italic 900 clamp(26px,3vw,44px) "Arial Black",Roboto,sans-serif;
+    padding:22px 44px; border-radius:16px; letter-spacing:-.03em; }
+  .cta p { margin:0; color:var(--muted); max-width:60ch; }
+  .cta code { color:var(--fg); }
+  footer { position:fixed; right:3vw; bottom:12px; color:#7f9896; font-size:13px; pointer-events:none; }
+  .missing { color:#ffb000; }
+  #fallback { position:fixed; inset:64px 0 0 0; z-index:4; background:#0b161bf2; display:flex; align-items:center; justify-content:center; }
+  #fallback[hidden] { display:none; }
+  #fallback img { max-width:92%; max-height:92%; border-radius:18px; }
+</style>
+</head>
+<body>
+<header>
+  <strong><i>◩</i> KART-RL</strong>
+  <nav id="nav"></nav>
+  <a id="dashLink" target="_blank" rel="noopener" title="Experiment-Dashboard: Trainings starten und beobachten">Training ↗</a>
+  <span id="clock" title="Klick: Stoppuhr zurücksetzen">0:00</span>
+</header>
+<main>
+  <section data-title="Die Aufgabe">
+    <div class="text">
+      <p class="kicker">KAPITEL 1 · 1 MIN</p>
+      <h1>Ein Kart lernt selbst fahren</h1>
+      <ul class="points">
+        <li>Race-Inn Roggwil, Outdoor-Strecke<small>640 m, eng und kurvig, Banden auf beiden Seiten</small></li>
+        <li>Ziel: schnellste Runde<small>aus dem Stand, ohne Bandenkontakt</small></li>
+        <li>Keine Ideallinie vorgegeben<small>der Agent findet die Linie selbst</small></li>
+      </ul>
+      <div class="stats"><div class="stat"><b>640 m</b><span>Rundenlänge</span></div><div class="stat"><b id="statBest">…</b><span>beste KI-Runde</span></div><div class="stat"><b>20 Hz</b><span>Entscheidungen pro Sekunde</span></div></div>
+    </div>
+    <div class="stage"><div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&trail=0"><span class="tag">Trainierte Policy, beste Runde · Verfolgerkamera</span></div></div>
+  </section>
+
+  <section data-title="Wie der Agent lernt">
+    <div class="text">
+      <p class="kicker">KAPITEL 2 · 2 MIN</p>
+      <h1>Versuch und Irrtum</h1>
+      <ul class="points">
+        <li>Zustand: 30 Zahlen<small>15 Lidar-Strahlen, Tempo, Kurven 5 bis 70 m voraus, Lage zur Strecke</small></li>
+        <li>Aktion: 2 Zahlen<small>Lenken, Gas oder Bremse</small></li>
+        <li>Belohnung: Meter Fortschritt<small>Bande = −20 und Neustart, Zickzack kostet wenig</small></li>
+        <li>PPO: neuronales Netz 2 × 256<small>30 Mio Schritte, rund 1.5 Stunden auf dem Laptop</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="split2">
+        <div class="loop">
+          <svg viewBox="0 0 440 420" role="img" aria-label="RL-Kreislauf">
+            <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d6ff59"/></marker></defs>
+            <rect x="130" y="20" width="180" height="88" rx="16" fill="#1d3a40" stroke="#d6ff59" stroke-width="2"/>
+            <text class="head" x="220" y="56" text-anchor="middle">Agent</text>
+            <text class="sub" x="220" y="82" text-anchor="middle">PPO-Policy (neuronales Netz)</text>
+            <rect x="130" y="300" width="180" height="88" rx="16" fill="#1d3a40" stroke="#3fd0ff" stroke-width="2"/>
+            <text class="head" x="220" y="336" text-anchor="middle">Umgebung</text>
+            <text class="sub" x="220" y="362" text-anchor="middle">Kart-Physik + Strecke</text>
+            <path d="M320 70 C420 90 420 300 320 330" fill="none" stroke="#d6ff59" stroke-width="3" marker-end="url(#arr)"/>
+            <text x="400" y="190" text-anchor="middle">Aktion</text>
+            <text class="sub" x="400" y="210" text-anchor="middle">Lenken</text>
+            <text class="sub" x="400" y="228" text-anchor="middle">Gas/Bremse</text>
+            <path d="M120 330 C20 300 20 90 120 70" fill="none" stroke="#3fd0ff" stroke-width="3" marker-end="url(#arr)"/>
+            <text x="44" y="180" text-anchor="middle">Zustand</text>
+            <text class="sub" x="44" y="198" text-anchor="middle">Lidar, Tempo,</text>
+            <text class="sub" x="44" y="214" text-anchor="middle">Kurven voraus</text>
+            <text x="44" y="246" text-anchor="middle">Belohnung</text>
+            <text class="sub" x="44" y="264" text-anchor="middle">+1 pro Meter</text>
+            <text class="sub" x="44" y="280" text-anchor="middle">−20 Bande</text>
+            <text class="sub" x="220" y="200" text-anchor="middle">20 × pro Sekunde</text>
+            <text class="sub" x="220" y="218" text-anchor="middle">Millionen Mal wiederholt</text>
+          </svg>
+        </div>
+        <div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&lidar=1&trail=0"><span class="tag">Was der Agent "sieht": 15 Lidar-Strahlen</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-title="Lernfortschritt">
+    <div class="text">
+      <p class="kicker">KAPITEL 3 · 3 MIN</p>
+      <h1>So hat er gelernt</h1>
+      <ul class="points" id="progressPoints"></ul>
+      <p class="note">Klick auf einen Punkt der Kurve oder einen Fahrer: Kamera folgt diesem Stand, Replay startet neu.</p>
+    </div>
+    <div class="stage">
+      <div class="curve"><svg id="curve" viewBox="0 0 900 260" preserveAspectRatio="none"></svg></div>
+      <div class="legend" id="legend"></div>
+      <div class="frame" id="progressFrame"><span class="tag" id="progressTag">4 Trainingsstände gleichzeitig, gleicher Start</span></div>
+    </div>
+  </section>
+
+  <section data-title="Ergebnis">
+    <div class="text">
+      <p class="kicker">KAPITEL 4 · 1 MIN</p>
+      <h1>Schneller als die Ideallinie</h1>
+      <ul class="points">
+        <li>Rundenzeit, fliegende Runde<small>gleiche Physik, gleiche Strecke</small></li>
+        <li>Agent schlägt den geskripteten Ideallinien-Fahrer<small>ohne die Linie je gesehen zu haben</small></li>
+        <li>Abstand zum geschätzten Optimum<small id="gapNote">…</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="bars" id="bars"></div>
+      <p class="note" id="phase2">Ausblick Phase 2: Reifenverschleiss und Boxenstrategie.</p>
+    </div>
+  </section>
+
+  <section data-title="Mensch gegen KI">
+    <div class="text">
+      <p class="kicker">KAPITEL 5 · 3 MIN</p>
+      <h1>Wer ist schneller?</h1>
+      <ul class="points">
+        <li>Gleiches Kart wie die KI<small>Trainingsphysik, Stabilitätshilfe gegen Dreher, kein Drift, kein Boost</small></li>
+        <li>Gegner: die trainierte Policy<small>läuft live, 20 Entscheidungen pro Sekunde</small></li>
+        <li>WASD oder Pfeiltasten<small>R = zurücksetzen (+3 s)</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="cta">
+        <p class="kicker">KI-RENNEN · BIS 3 KARTS</p>
+        <a id="raceLink" href="#" target="_blank" rel="noopener">Rennen öffnen →</a>
+        <p>Öffnet die Lobby im Modus KI-Rennen in einem neuen Tab. Name eingeben, in der Lobby "+ KI" (1 bis 2 Mal), Bereit, Rennen starten. Esc zweimal bricht ab, "← Zur Präsentation" führt zurück.</p>
+        <p id="raceHint"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="fallback" hidden><img alt="Notfall-GIF: beste Runde der KI"></div>
+<footer>← → oder Leertaste: Kapitel · 1 bis 5: direkt · F: Vollbild · G: Notfall-GIF</footer>
+<script type="module">
+const $ = id => document.getElementById(id);
+const sections = [...document.querySelectorAll('section')];
+const COLORS = ['#ff5a36', '#3fd0ff', '#ffb000', '#7cff6b'];   // = viewer COLORS for karts 0..3
+const query = new URLSearchParams(location.search);
+const fmtTime = s => s == null ? '–' : `${s.toFixed(2)} s`;
+const fmtSteps = n => n >= 1e6 ? `${+(n / 1e6).toFixed(1)} Mio` : `${Math.round(n / 1e3)}k`;
+let current = -1, summary = null, evalData = null, progress = [];
+
+// ---------------------------------------------------------------- navigation
+$('nav').innerHTML = sections.map((s, i) => `<button data-i="${i}" title="${s.dataset.title}"><b>${i + 1}</b><span>${s.dataset.title}</span></button>`).join('');
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); };
+function viewerUrl(params) { return `../index.html?panel=0&${params}`; }
+function go(i) {
+  i = Math.max(0, Math.min(sections.length - 1, i));
+  if (i === current) return;
+  current = i;
+  sections.forEach((s, j) => s.classList.toggle('active', j === i));
+  [...$('nav').children].forEach((b, j) => b.setAttribute('aria-current', j === i));
+  // Only the visible chapter holds a WebGL viewer; the others are unloaded.
+  for (const [j, s] of sections.entries()) for (const f of s.querySelectorAll('.frame[data-viewer]')) {
+    let frame = f.querySelector('iframe');
+    if (j === i && !frame) { frame = document.createElement('iframe'); frame.src = viewerUrl(f.dataset.viewer); f.prepend(frame); }
+    if (j !== i && frame) frame.remove();
+  }
+  if (i === 3) requestAnimationFrame(() => document.querySelectorAll('.fill').forEach(el => el.style.width = el.dataset.w));
+  else document.querySelectorAll('.fill').forEach(el => el.style.width = 0);
+  history.replaceState(null, '', `#${i + 1}`);
+  startClock();
+}
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(current + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(current - 1); }
+  else if (/^[1-5]$/.test(e.key)) go(+e.key - 1);
+  else if (e.key === 'g' || e.key === 'G') {
+    // Emergency view if a WebGL viewer hangs: GIF of the best lap (scripts/build_show.py --gif).
+    const box = $('fallback'), img = box.querySelector('img');
+    if (!img.src) img.src = 'fallback.gif';
+    box.hidden = !box.hidden;
+  }
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+// iframes swallow key presses once clicked: hand focus back to the page.
+addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') document.activeElement.blur(), window.focus(); }, 0));
+
+// ---------------------------------------------------------------- stopwatch (10 min talk)
+let clockStart = null;
+function startClock() { if (clockStart === null && current > 0) clockStart = performance.now(); }
+$('clock').onclick = () => { clockStart = null; $('clock').textContent = '0:00'; };
+setInterval(() => {
+  if (clockStart === null) return;
+  const s = Math.floor((performance.now() - clockStart) / 1000);
+  $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('clock').style.color = s > 600 ? '#ff5a36' : s > 540 ? '#ffb000' : '';
+}, 500);
+
+// ---------------------------------------------------------------- chapter 5 link
+const wsPort = query.get('ws') || '8765';
+// Training mode = experiment dashboard, its own server (python -m kart_rl.dashboard, default port 8080).
+$('dashLink').href = `${location.protocol}//${location.hostname}:${encodeURIComponent(query.get('dash') || '8080')}/`;
+$('raceLink').href = `../index.html?game&arcade&ws=${encodeURIComponent(wsPort)}&mode=ki&show`;
+$('raceHint').innerHTML = `Server läuft mit <code>scripts/praesentation.sh</code> (WebSocket-Port ${wsPort}).`;
+
+// ---------------------------------------------------------------- data
+async function json(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); }
+try { summary = await json('data/summary.json'); } catch { summary = null; }
+try { evalData = await json('data/eval.json'); } catch { evalData = null; }
+
+if (summary) {
+  const best = summary.best?.best_flying;
+  $('statBest').textContent = best ? `${best.toFixed(1)} s` : '–';
+  progress = summary.progress || [];
+  buildBars();
+  if (summary.strategy_report)
+    $('phase2').innerHTML = `Ausblick Phase 2: Reifenverschleiss und Boxenstrategie. <a href="${summary.strategy_report}" target="_blank" rel="noopener">Strategie-Report öffnen</a>`;
+} else {
+  for (const id of ['progressPoints', 'bars']) $(id).innerHTML = '<p class="missing">Daten fehlen: python scripts/build_show.py ausführen.</p>';
+}
+buildProgress();
+go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
+addEventListener('hashchange', () => go((parseInt(location.hash.slice(1)) || 1) - 1));
+
+// ---------------------------------------------------------------- chapter 3
+function describe(p) {
+  if (p.lap_times.length) return `${p.lap_times.length} Runden, beste ${fmtTime(Math.min(...p.lap_times.slice(1).concat(p.lap_times.length === 1 ? p.lap_times : [])))}`;
+  return `Abflug nach ${Math.round(p.distance)} m`;
+}
+function buildProgress() {
+  if (!progress.length) return;
+  $('progressPoints').innerHTML = progress.map((p, i) =>
+    `<li><span style="color:${COLORS[i]}">●</span> ${fmtSteps(p.step)} Schritte<small>${describe(p)}</small></li>`).join('');
+  $('legend').innerHTML = progress.map((p, i) =>
+    `<button data-i="${i}" aria-pressed="${i === progress.length - 1}"><i style="background:${COLORS[i]}"></i>${fmtSteps(p.step)} <small>${describe(p)}</small></button>`).join('');
+  $('legend').onclick = e => { const b = e.target.closest('button'); if (b) follow(+b.dataset.i); };
+  const frame = $('progressFrame');
+  frame.dataset.viewer = progress.map(p => `replay=show/${p.file}`).join('&') + `&cam=chase&follow=${progress.length - 1}`;
+  drawCurve();
+}
+function follow(i) {
+  const viewer = $('progressFrame').querySelector('iframe')?.contentWindow?.kartViewer;
+  if (viewer?.ready) { viewer.setHudKart(i); viewer.setTime(0); viewer.play(true); }
+  [...$('legend').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  [...document.querySelectorAll('#curve .pick')].forEach((g, j) => g.querySelector('circle').setAttribute('r', j === i ? 11 : 8));
+  $('progressTag').textContent = `Kamera folgt: ${fmtSteps(progress[i].step)} Schritte · ${describe(progress[i])}`;
+}
+function drawCurve() {
+  const svg = $('curve');
+  const rows = evalData?.rows || [];
+  const W = 900, H = 260, L = 60, R = 20, T = 18, B = 40;
+  const maxSteps = Math.max(...rows.map(r => r.steps), ...progress.map(p => p.step), 1);
+  const times = rows.map(r => r.flying ?? r.standing).filter(v => v != null);
+  const lo = Math.floor(Math.min(50, ...times) - 1), hi = Math.ceil(Math.min(80, Math.max(62, ...times)) + 1);
+  // log x axis: the interesting part (first crash -> first laps) happens in the first million steps
+  const minSteps = 1e5, lx = v => L + (Math.log10(Math.max(v, minSteps)) - 5) / (Math.log10(maxSteps) - 5) * (W - L - R);
+  const ly = v => T + (hi - Math.min(v, hi)) / (hi - lo) * (H - T - B);
+  let out = '';
+  for (let t = Math.ceil(lo / 5) * 5; t <= hi; t += 5) out += `<line x1="${L}" x2="${W - R}" y1="${ly(t)}" y2="${ly(t)}" stroke="#2a4248"/><text x="${L - 8}" y="${ly(t) + 4}" text-anchor="end">${t} s</text>`;
+  for (const s of [1e5, 3e5, 1e6, 3e6, 1e7, 3e7].filter(s => s <= maxSteps * 1.01)) out += `<text x="${lx(s)}" y="${H - 14}" text-anchor="middle">${fmtSteps(s)}</text>`;
+  out += `<text x="${W - R}" y="${H - 1}" text-anchor="end">Trainingsschritte (log)</text>`;
+  const ref = summary?.references || {};
+  for (const [name, val, color] of [['Ideallinie', ref['Ideallinien-Fahrer'], '#3fd0ff'], ['Optimum', ref['Modell-Optimum (Schätzung)'], '#7cff6b']])
+    if (val) out += `<line x1="${L}" x2="${W - R}" y1="${ly(val)}" y2="${ly(val)}" stroke="${color}" stroke-dasharray="6 6" opacity=".7"/><text x="${L + 6}" y="${ly(val) - 6}" style="fill:${color}">${name} ${val.toFixed(1)} s</text>`;
+  const pts = rows.filter(r => (r.flying ?? r.standing) != null).map(r => `${lx(r.steps).toFixed(1)},${ly(r.flying ?? r.standing).toFixed(1)}`);
+  if (pts.length) out += `<polyline points="${pts.join(' ')}" fill="none" stroke="#d6ff59" stroke-width="2.5"/>`;
+  for (const r of rows.filter(r => (r.flying ?? r.standing) == null)) out += `<circle cx="${lx(r.steps)}" cy="${T + 6}" r="3.5" fill="#ff5a36" opacity=".8"/>`;
+  out += `<text x="${L + 6}" y="${T + 22}" style="fill:#ff5a36">● Abflug (keine Runde)</text>`;
+  progress.forEach((p, i) => {
+    const row = rows.reduce((a, r) => Math.abs(r.steps - p.step) < Math.abs(a.steps - p.step) ? r : a, rows[0] || { steps: p.step });
+    const t = row?.flying ?? row?.standing, y = t != null ? ly(t) : T + 6;
+    out += `<g class="pick" data-i="${i}"><circle cx="${lx(p.step)}" cy="${y}" r="${i === progress.length - 1 ? 11 : 8}" fill="${COLORS[i]}" stroke="#0b161b" stroke-width="3"/><text x="${lx(p.step)}" y="${y - 16}" text-anchor="middle">${fmtSteps(p.step)}</text></g>`;
+  });
+  svg.innerHTML = out;
+  svg.onclick = e => { const g = e.target.closest('.pick'); if (g) follow(+g.dataset.i); };
+}
+
+// ---------------------------------------------------------------- chapter 4
+function buildBars() {
+  const ref = summary.references || {}, base = summary.baselines || {};
+  const items = [
+    ['Mittellinie', 'geskripteter Fahrer', ref['Mittellinien-Fahrer'] ?? base.centerline?.at(-1), '#8b93a3'],
+    ['Ideallinie', 'geskripteter Fahrer', ref['Ideallinien-Fahrer'] ?? base.raceline?.at(-1), '#3fd0ff'],
+    ['RL-Agent (PPO)', 'trainierte Policy', summary.best?.best_flying, '#d6ff59', 'ki'],
+    ['Optimum', 'Schätzung', ref['Modell-Optimum (Schätzung)'], '#7cff6b'],
+  ].filter(x => x[2]);
+  const max = Math.max(...items.map(x => x[2])), min = 40;   // bars start at 40 s so the differences stay visible
+  $('bars').innerHTML = items.map(([name, sub, t, color, cls]) =>
+    `<div class="bar ${cls || ''}"><span>${name}<small>${sub}</small></span><div class="track"><div class="fill" style="background:${color}" data-w="${((t - min) / (max - min) * 100).toFixed(1)}%"></div></div><b>${t.toFixed(1)} s</b></div>`).join('')
+    + '<p class="note">Balken beginnen bei 40 s.</p>';
+  const ki = summary.best?.best_flying, opt = ref['Modell-Optimum (Schätzung)'], line = ref['Ideallinien-Fahrer'];
+  if (ki && opt) $('gapNote').textContent = `${(ki - opt).toFixed(1)} s über dem Optimum, ${line ? (line - ki).toFixed(1) + ' s schneller als die Ideallinie' : ''}`;
+}
+</script>
+</body>
+</html>

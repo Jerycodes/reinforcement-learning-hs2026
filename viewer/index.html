@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kart-RL 3D-Viewer</title>
 <link rel="stylesheet" href="./paddock.css">
-<script>if(new URLSearchParams(location.search).has("arcade"))document.documentElement.classList.add("club");</script>
+<script>{const q=new URLSearchParams(location.search);if(q.has("arcade")){document.documentElement.classList.add("club");if(q.get("mode")==="ki")document.documentElement.classList.add("ki");}}</script>
 <style>
   :root { --bg:#0e1014; --panel:#161a21; --line:#2a303b; --fg:#e8eaf0; --muted:#8b93a3; --acc:#ff5a36; --ok:#3fd0ff; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
@@ -98,7 +98,7 @@
   <div class="row"><label><input type="checkbox" id="showCenter"> Mittellinie</label></div>
   <div class="row"><label><input type="checkbox" id="showRaceline" checked> berechnete Ideallinie</label></div>
   <div class="row"><label><input type="checkbox" id="showTrail" checked> Fahrspur (Farbe = Tempo)</label></div>
-  <div class="row"><label><input type="checkbox" id="showLidar"> Lidar-Strahlen (nur Live)</label></div>
+  <div class="row"><label><input type="checkbox" id="showLidar"> Lidar-Strahlen (Live, Replays mit Lidar)</label></div>
   <div class="row" id="hudKartRow"><label>HUD-Kart</label><select id="hudKart"></select></div>
 </div>
 <button id="toggle">☰</button>
@@ -118,6 +118,8 @@ import {openingFilm} from './opening-film.js';
 import {createPaddock} from './paddock.js';
 import {paddockKart} from './paddock-model.js';
 const club=document.documentElement.classList.contains('club');
+// KI-Rennen: trained phase1 policy on the original track with training physics.
+const kiRace=club&&document.documentElement.classList.contains('ki');
 let paddock;
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -125,7 +127,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // ------------------------------------------------------------------ helpers
 const $ = id => document.getElementById(id);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TRACK_URL = club ? '../kart_rl/data/roggwil_arcade.json' : '../kart_rl/data/race_inn_roggwil.json';
+const TRACK_URL = club && !kiRace ? '../kart_rl/data/roggwil_arcade.json' : '../kart_rl/data/race_inn_roggwil.json';
 const RACELINE_URL = '../kart_rl/data/race_inn_roggwil_raceline.json';
 const DEFAULT_REPLAYS = ['../replays/agent.json', '../replays/baseline_raceline.json'];
 const COLORS = [0xff5a36, 0x3fd0ff, 0xffb000, 0x7cff6b, 0xd36bff, 0xffffff];
@@ -471,7 +473,7 @@ function hud(k, st) {
   if (game?.arcade) {
     const own = game.players?.find(p => p.id === game.player_id);
     if (!own) return;
-    $('hud').innerHTML = `P${own.rank}/${game.grid.length}　·　Runde ${Math.min(own.lap+1,game.race_laps)}/${game.race_laps}<br><strong>${Math.round(v)}</strong> km/h　 <small>${game.elapsed.toFixed(1)} s</small><br>Boost <meter min="0" max="100" value="${own.energy}"></meter> ${Math.round(own.energy)} % ${st.boost?'⚡ Turbo':st.drifting?'↝ Drift':''}`;
+    $('hud').innerHTML = `P${own.rank}/${game.grid.length}　·　Runde ${Math.min(own.lap+1,game.race_laps)}/${game.race_laps}<br><strong>${Math.round(v)}</strong> km/h　 <small>${game.elapsed.toFixed(1)} s</small>${kiRace ? '' : `<br>Boost <meter min="0" max="100" value="${own.energy}"></meter> ${Math.round(own.energy)} % ${st.boost?'⚡ Turbo':st.drifting?'↝ Drift':''}`}`;
     return;
   }
   const lap = (st.lap ?? 0) + 1;
@@ -567,7 +569,13 @@ function frame(dt) {
   } else if (hudK && hudState) updateCamera(hudK, hudState, dt);
   hud(hudK, hudState);
   if (mode === 'replay') { $('time').textContent = `${tCursor.toFixed(1)} s`; if (!scrubbing) $('scrub').value = Math.round(tCursor * 10); }
-  if (lidarLines) lidarLines.visible = $('showLidar').checked && mode === 'live';
+  if (mode === 'replay' && $('showLidar').checked && hudK?.lidar && hudState) {
+    // Replays written by scripts/build_show.py carry the lidar distances of every step.
+    const T = hudK.traj.t; let lo = 0, hi = T.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= tCursor) lo = mid; else hi = mid; }
+    drawLidar(hudState, hudK.lidar.angles.map((a, i) => [a, hudK.lidar.dist[lo][i]]));
+  }
+  if (lidarLines) lidarLines.visible = $('showLidar').checked && (mode === 'live' || (mode === 'replay' && !!hudK?.lidar));
   if (game) $('hudKart').value = hudIndex;
   if (controls.enabled) controls.update();
   renderer.render(scene, camera);
@@ -612,6 +620,7 @@ function loadReplayObject(name, obj) {
   const traj = obj.trajectory || obj;
   if (!traj.t || !traj.x) { status(`${name}: kein gültiges Replay`); return; }
   const k = addKart(name.replace(/\.json$/, ''), traj, obj.meta || {});
+  if (obj.lidar?.dist?.length === traj.t.length) k.lidar = obj.lidar;   // {angles, dist[step][ray]}
   computeLapStarts(k);
   status(`geladen: ${name} (${traj.t.length} Schritte)`);
 }
@@ -636,7 +645,7 @@ function connectLive() {
   ws.onopen = () => {
     if (new URLSearchParams(location.search).has('arcade')) {
       const room = new URLSearchParams(location.search).get('room');
-      send({type:room?'join':'create',room,profile:paddock.profile});
+      send({type:room?'join':'create',room,profile:paddock.profile,mode:kiRace?'ki':'arcade'});
     }
     opened = true; retryUntil = 0; status('verbunden'); $('connect').textContent = 'trennen'; };
   ws.onclose = () => {
@@ -722,10 +731,11 @@ function handleLive(m) {
         game.invite_url = url.href;
       }
       document.body.classList.toggle('arcade', !!m.arcade);
+      if (m.arcade && m.race_mode && (m.race_mode === 'ki') !== kiRace) paddock?.notice(`Achtung: Dieser Raum fährt im Modus ${m.race_mode === 'ki' ? 'KI-Rennen' : 'Arcade'}, die Seite zeigt eine andere Strecke. Einladungslink neu öffnen.`);
       $('viewerTitle').textContent = m.arcade ? 'Entwickler / Analyse' : 'Kart-RL 3D-Viewer';
       document.title = m.arcade ? 'Arcade Kart · Multiplayer' : 'Kart-RL 3D-Viewer';
       for (const id of ['modeHeading', 'modeSelector', 'connectionHeading', 'connectionRow', 'hudKartRow']) $(id).style.display = m.arcade ? 'none' : '';
-      $('cameraHint').textContent = m.arcade ? '1–4 = Kamera · Shift = Drift · Leertaste = Boost' : 'Tasten 1–4 wechseln die Kamera, Leertaste = Play/Pause';
+      $('cameraHint').textContent = m.arcade ? (kiRace ? '1–4 = Kamera · KI-Rennen: kein Drift, kein Boost' : '1–4 = Kamera · Shift = Drift · Leertaste = Boost') : 'Tasten 1–4 wechseln die Kamera, Leertaste = Play/Pause';
 
       $('classicGameHelp').style.display = m.arcade ? 'none' : '';
       $('ghostRow').style.display = m.arcade ? 'none' : '';
@@ -735,7 +745,7 @@ function handleLive(m) {
       if (!$('driverName').value) $('driverName').value = m.driver !== 'du' ? m.driver : stored;
       if (m.driver === 'du' && stored) { send({ type: 'set_name', name: stored }); game.driver = stored; }
 
-      status(m.arcade ? 'Arcade-Lobby verbunden – jedes Browserfenster steuert ein eigenes Kart' : `Spiel gegen ${m.policy.split('/').slice(-2, -1)[0] || m.policy} – Pfeiltasten/WASD fahren, R = Neustart`); setCamera(m.arcade?'onboard':'chase');
+      status(m.arcade ? 'Arcade-Lobby verbunden – jedes Browserfenster steuert ein eigenes Kart' : `Spiel gegen ${m.policy.split('/').slice(-2, -1)[0] || m.policy} – Pfeiltasten/WASD fahren, R = Neustart`); setCamera('chase');
     }
     else if (isTraining) { newLiveKart('aktueller Trainingsstand'); status(`Training: ${m.policy}`); setCamera('chase'); }
     else { newLiveKart(m.policy || 'live'); status(`Server: ${m.track}, Policy ${m.policy}`); }
@@ -790,15 +800,23 @@ let game = null;
 const heldKeys = { left: false, right: false, up: false, down: false, drift: false, boost: false };
 const KEYMAP = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
 function sendKeys() { send({ type: 'keys', ...heldKeys }); }
+let escArmed = 0;
 window.addEventListener('keydown', e => {
   if (mode !== 'game' || (club && !document.body.classList.contains('on-track'))) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
     if (!e.key.startsWith('Arrow')) return;   // typing in a field; arrow keys always drive
     e.target.blur();
   }
+  if (club && e.key === 'Escape' && !e.repeat) {
+    // Esc twice within 2 s: the host ends the race for everyone (results show DNF, nothing is saved).
+    e.preventDefault();
+    if (performance.now() - escArmed < 2000) { escArmed = 0; paddock?.toast(''); send({ type: 'control', action: 'abort_race' }); }
+    else { escArmed = performance.now(); paddock?.toast(game?.host_id === game?.player_id ? 'Nochmals Esc: Rennen abbrechen' : 'Nur der Host kann das Rennen abbrechen'); }
+    return;
+  }
   const k = KEYMAP[e.key];
   if (k) { e.preventDefault(); if (!heldKeys[k]) { heldKeys[k] = true; sendKeys(); } }
-  if (game?.arcade && (e.key === 'Shift' || e.key === ' ')) { e.preventDefault(); heldKeys[e.key === 'Shift' ? 'drift' : 'boost'] = true; sendKeys(); }
+  if (game?.arcade && !kiRace && (e.key === 'Shift' || e.key === ' ')) { e.preventDefault(); heldKeys[e.key === 'Shift' ? 'drift' : 'boost'] = true; sendKeys(); }
   if ((e.key === 'r' || e.key === 'R') && !e.repeat) send({ type: 'control', action: game?.arcade ? 'respawn' : 'reset' });
   if (e.key === 'Backspace') { e.preventDefault(); send({ type: 'control', action: 'respawn' }); }
 });
@@ -829,15 +847,19 @@ $('gameReset').addEventListener('click', () => send({ type: 'control', action: '
 
 function drawLidar(st, lidar) {
   if (!lidarLines) {
-    lidarLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x3fd0ff, transparent: true, opacity: 0.6 }));
+    lidarLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x3fd0ff, transparent: true, opacity: 0.9 }));
+    // Hit points on the barrier, readable on a projector where 1-px lines vanish.
+    lidarLines.add(new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xd6ff59, size: 0.45 })));
     scene.add(lidarLines);
   }
-  const pts = [];
+  const pts = [], hits = [];
   for (const [ang, d] of lidar) {
-    const a = st.yaw + ang;
-    pts.push(st.x, 0.3, -st.y, st.x + Math.cos(a) * d, 0.3, -(st.y + Math.sin(a) * d));
+    const a = st.yaw + ang, hx = st.x + Math.cos(a) * d, hy = st.y + Math.sin(a) * d;
+    pts.push(st.x, 0.3, -st.y, hx, 0.3, -hy);
+    hits.push(hx, 0.3, -hy);
   }
   lidarLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  lidarLines.children[0].geometry.setAttribute('position', new THREE.Float32BufferAttribute(hits, 3));
 }
 
 function buildParams(schema) {
@@ -884,7 +906,7 @@ window.kartViewer = {
     buildTrack(t);
     try {
       const rl = await (await fetch(RACELINE_URL)).json();
-      overlays.raceline = polyline(club ? rl.points.map(([x,y])=>[x*t.world_scale,y*t.world_scale]) : rl.points, 0x3fd0ff, true, 0.04);
+      overlays.raceline = polyline(rl.points.map(([x,y])=>[x*(t.world_scale||1),y*(t.world_scale||1)]), 0x3fd0ff, true, 0.04);
       overlays.raceline.visible = $('showRaceline').checked;
       scene.add(overlays.raceline);
     } catch (e) { /* no raceline file */ }
@@ -902,6 +924,9 @@ window.kartViewer = {
   if (params.get('game') !== null && !club) { setMode('game'); retryUntil = Date.now() + 90000; connectLive(); }
   if (params.get('cam')) setCamera(params.get('cam'));
   if (params.get('panel') === '0') $('panel').classList.add('hidden');
+  if (params.get('lidar') === '1') { $('showLidar').checked = true; $('showLidar').dispatchEvent(new Event('change')); }
+  if (params.get('trail') === '0') { $('showTrail').checked = false; $('showTrail').dispatchEvent(new Event('change')); }
+  if (params.get('follow')) hudIndex = Math.min(parseInt(params.get('follow')) || 0, Math.max(karts.length - 1, 0));
   if(club){
     setMode('game');
     $('panel').classList.add('hidden');
@@ -909,8 +934,15 @@ window.kartViewer = {
     $('viewerTitle').textContent='Entwickler / Analyse';
     for(const id of ['showTrail','showRaceline']) {$(id).checked=false;$(id).dispatchEvent(new Event('change'));}
     sound=raceSound();
-    paddock=createPaddock(connectLive,send,sound);
-    openingFilm(track,scene,camera,renderer,sound);
+    paddock=createPaddock(connectLive,send,sound,kiRace);
+    let skipOpening=false;
+    try{skipOpening=sessionStorage.getItem('kart.skipOpening')==='1';sessionStorage.removeItem('kart.skipOpening');}catch{}
+    if(skipOpening){
+      // Mode switch reloads the page: no film, start the menu sound on the first interaction.
+      const wake=()=>{sound.unlock();sound.menu();removeEventListener('pointerdown',wake);removeEventListener('keydown',wake);};
+      addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+      $('pilotName')?.focus();
+    } else openingFilm(track,scene,camera,renderer,sound);
   }
   window.kartViewer.ready = true;
   animate();

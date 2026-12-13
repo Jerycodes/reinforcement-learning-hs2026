@@ -73,6 +73,24 @@ Der Server simuliert feste Schritte von 1/30 Sekunde. Der Browser übermittelt T
 
 Beim Schliessen eines Fensters wird der Platz nach Erkennung des Abbruchs frei. Der nächste menschliche Spieler übernimmt die Hostrolle. Während des Rennens warten neu verbundene Spieler bis zum nächsten Start. Ein Neuladen erzeugt einen neuen Teilnehmer. Sobald der letzte Mensch geht, verfällt der Raumlink. Laufende Räume liegen im Arbeitsspeicher.
 
+## Modus KI-Rennen
+
+Im Fahrerprofil schaltet **Arcade | KI-Rennen** den Raum-Modus um. Die Wahl steht in der URL (`&mode=ki`), der Einladungslink trägt sie also mit. Im KI-Rennen fährt die trainierte PPO-Policy als Gegner:
+
+- Strecke `race_inn_roggwil` in Originalgrösse, Trainingsphysik (`TrainingKart`, Default-`KartParams`), `dt = 0.05` wie im Training. Der Raum tickt deshalb mit 20 Hz, Arcade-Räume weiter mit 30 Hz.
+- Höchstens 3 Karts, kein Drift, kein Boost. Kart und Reifen in der Garage sind nur Optik.
+- Menschen fahren das gleiche Kart wie die Policy, damit beide dasselbe Tempo-Potenzial haben. Die Tastatur ist beruhigt (`KI_KEYBOARD`: Lenkausschlag baut sich langsam auf und geht schnell zurück). Dazu kommt eine Stabilitätshilfe (`TrainingKart.assist`): Das Kart hat Hinterradantrieb und bremst nur hinten, mit gehaltenen Tasten dreht es sich in jeder Kurve. Ab 4° Schwimmwinkel nimmt die Hilfe das Gas weg, begrenzt die Bremse und lenkt gegen. Volle Lenk- und Bremskraft bleiben verfügbar; der Ideallinien-Fahrer fährt mit Hilfe 54.7 s statt 54.65 s. Das Arcade-Kart selbst wäre auf der Originalstrecke rund 10 s pro Runde schneller als die KI.
+- Die Kamera startet in jedem Rennen in der Verfolgerperspektive (Tasten 1 bis 4 wechseln).
+- Der Bot ("+ KI") bekommt `racer.obs`, also genau die 30 Werte der Trainingsbeobachtung. Die KI-Stufe begrenzt nur das Gas (Pro = Policy unverändert).
+- Policy: `--ki-policy` (Default `runs/phase1_v2/best.zip`). Geladen wird nur ein Modell mit 30 Beobachtungen und 2 Aktionen; fehlt es, ist der Modus abgeschaltet und `create` mit `mode=ki` meldet einen Fehler.
+- Ergebnisse landen in `runs/arcade/races.csv` mit `profile = ki`.
+
+Referenz (headless, `tests/test_arcade.py::test_ki_bot_drives_three_clean_laps`): 54.6 s aus dem Stand, danach 51.9 s pro Runde.
+
+## Präsentation
+
+`scripts/build_show.py` erzeugt die Daten der Präsentationsseite unter `viewer/show/` (Replays von 4 Checkpoints, beste Runde mit Lidar, Baselines, Lernkurve aus `eval.csv`, Kopie des Strategie-Reports). `scripts/praesentation.sh` startet den Arcade-Server mit KI-Rennen und öffnet `http://localhost:8000/viewer/show/`. Kapitel wechseln mit Pfeiltasten, Leertaste oder 1 bis 5, `F` = Vollbild.
+
 ## Gemeinsame Simulation und Training
 
 Die Roggwiler Strecke, ihre Mittellinie, LiDAR, die Kartkontur und Bandenkollisionen kommen aus KartLapEnv. Der Three.js-Viewer zeigt autoritative Zustände und verfolgt das eigene Kart. Die klassischen Fahrversuche verwenden weiter ihr eigenes Fahrmodell.

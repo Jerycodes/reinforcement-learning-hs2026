@@ -247,6 +247,10 @@ def main():
     ap.add_argument("--arcade-policy", help="Lokaler, mit train.train_arcade trainierter PPO-Checkpoint")
     ap.add_argument("--arcade", action="store_true", help="agile multiplayer arcade mode (separate physics)")
     ap.add_argument("--lan", action="store_true", help="with --arcade: allow players on the local network")
+    ap.add_argument(
+        "--ki-policy", default="runs/phase1_v2/best.zip",
+        help="with --arcade: phase1 PPO policy for the KI race mode ('' = off)",
+    )
     ap.add_argument("--race-laps", type=int, default=3, help="arcade race length")
     args = ap.parse_args()
     if args.arcade:

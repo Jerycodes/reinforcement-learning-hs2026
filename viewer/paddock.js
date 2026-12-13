@@ -12,22 +12,54 @@ return `<main id="paddock">
 <header><strong><i>◩</i> KART CLUB</strong><span>Race-Inn · Roggwil, CH</span></header>
 <section id="entry" class="split"><article><p class="kicker">ROGGWIL / KART GRAND PRIX</p>
 <h1 id="pageTitle">Fahrerprofil</h1>
-<div id="profile"><label for="pilotName">Dein Fahrername</label><input id="pilotName" maxlength="24" autocomplete="off" placeholder="Name eingeben">
+<div id="profile"><fieldset id="raceMode"><legend>Modus</legend><div class="options"><button data-mode="arcade" aria-pressed="true">Arcade</button><button data-mode="ki" aria-pressed="false">KI-Rennen</button></div><small id="modeInfo"></small></fieldset>
+<label for="pilotName">Dein Fahrername</label><input id="pilotName" maxlength="24" autocomplete="off" placeholder="Name eingeben">
 <fieldset><legend>Avatar</legend><div class="options">${choices('avatar',Object.keys(pilots))}</div></fieldset>
 <button id="nextGarage" class="primary">Zur Garage →</button></div>
 <div id="loadout" hidden><fieldset><legend>Kart</legend><div class="options">${choices('car',Object.keys(cars))}</div></fieldset>
 <fieldset><legend>Reifen</legend><div class="options">${choices('tyre',Object.keys(tyres))}</div></fieldset>
-<button id="listenMotor" type="button"></button><div id="ratings"></div><div class="actions"><button id="backProfile">Zurück</button><button id="joinGrid" class="primary">In die Lobby →</button></div></div></article>
+<button id="listenMotor" type="button"></button><div id="ratings"></div><p id="kiNote" hidden>KI-Rennen: Trainingsphysik, Kart und Reifen nur Optik.</p><div class="actions"><button id="backProfile">Zurück</button><button id="joinGrid" class="primary">In die Lobby →</button></div></div></article>
 <figure><div id="displayKart"></div><figcaption id="caption"></figcaption></figure></section>
-<section id="clubLobby" hidden><p class="kicker">PRIVATER RENNRAUM</p><h1>Fahrerlager</h1><p id="seats"></p><div id="cards"></div>
+<section id="clubLobby" hidden><p class="kicker">PRIVATER RENNRAUM</p><h1>Fahrerlager</h1><p id="modeBadge"></p><p id="seats"></p><div id="cards"></div>
 <div class="actions"><button id="copyLink">Einladungslink kopieren</button><label id="difficulty">Bot-Stufe <select id="botLevel"><option>Club</option><option selected>Sport</option><option>Pro</option></select></label><button id="plusBot">+ Bot</button><button id="minusBot">− Bot</button></div>
-<div class="actions"><button id="clubReady">Bereit</button><button id="greenFlag" class="primary">Rennen starten →</button></div>
-<p class="keys">WASD / Pfeile fahren · Shift driften · Leertaste boosten · R zurücksetzen (+3 s)</p></section>
-<section id="podium" hidden><p class="kicker">ZIEL / ROGGWIL</p><h1>Rennergebnis</h1><ol id="results"></ol><p id="flying"></p><button id="saveLap">Als persönliche Bestzeit merken</button><div class="actions"><button id="againReady">Bereit zur Revanche</button><button id="againStart" class="primary">Neues Rennen →</button></div></section>
-<p id="personalRecord"></p><p id="raceNotice" role="status"></p></main><div id="startSignal" aria-live="polite"></div>`;
+<div class="actions"><button id="toShow" hidden>← Zur Präsentation</button><button id="clubReady">Bereit</button><button id="greenFlag" class="primary">Rennen starten →</button></div>
+<p class="keys" id="lobbyKeys">WASD / Pfeile fahren · Shift driften · Leertaste boosten · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen</p></section>
+<section id="podium" hidden><p class="kicker" id="podiumKicker">ZIEL / ROGGWIL</p><h1>Rennergebnis</h1><ol id="results"></ol><p id="flying"></p><button id="saveLap">Als persönliche Bestzeit merken</button><div class="actions"><button id="toShowPodium" hidden>← Zur Präsentation</button><button id="againReady">Bereit zur Revanche</button><button id="againStart" class="primary">Neues Rennen →</button></div></section>
+<p id="personalRecord"></p><p id="raceNotice" role="status"></p></main><div id="startSignal" aria-live="polite"></div><div id="trackToast" role="status" hidden></div>`;
 }
-export function createPaddock(connect,send,sound){
+const MODE_INFO={arcade:'Agile Spielphysik auf vergrösserter Strecke, Regelbots, Drift und Boost.',ki:'Originalstrecke Race-Inn Roggwil. Du fährst das gleiche Kart wie die trainierte PPO-Policy (phase1_v2), mit ruhiger Tastenlenkung und Stabilitätshilfe gegen Dreher. Kein Drift, kein Boost.'};
+export function createPaddock(connect,send,sound,ki=false){
   document.body.insertAdjacentHTML('beforeend',markup());
+  const raceMode=ki?'ki':'arcade';
+  for(const b of document.querySelectorAll('[data-mode]')){
+    b.setAttribute('aria-pressed',b.dataset.mode===raceMode);
+    b.onclick=()=>{
+      if(b.dataset.mode===raceMode)return;
+      const url=new URL(location.href);url.searchParams.delete('room');
+      if(b.dataset.mode==='ki')url.searchParams.set('mode','ki');else url.searchParams.delete('mode');
+      try{sessionStorage.setItem('kart.skipOpening','1');}catch{}
+      location.replace(url.href);
+    };
+  }
+  by('modeInfo').textContent=MODE_INFO[raceMode];
+  // Opened from the presentation (viewer/show, chapter 5): offer the way back.
+  const fromShow=new URLSearchParams(location.search).has('show');
+  for(const id of ['toShow','toShowPodium']){
+    by(id).hidden=!fromShow;
+    by(id).onclick=()=>{
+      window.close();   // works for the tab the presentation opened
+      setTimeout(()=>{location.href=new URL('show/#5',location.href).href;},250);
+    };
+  }
+  let toastTimer=0;
+  function toast(msg,ms=2200){const el=by('trackToast');el.textContent=msg;el.hidden=!msg;clearTimeout(toastTimer);if(msg)toastTimer=setTimeout(()=>{el.hidden=true;},ms);}
+  by('kiNote').hidden=!ki;
+  if(ki){
+    by('plusBot').textContent='+ KI';by('minusBot').textContent='− KI';by('botLevel').value='Pro';
+    by('difficulty').firstChild.textContent='KI-Stufe ';
+    by('lobbyKeys').textContent='WASD / Pfeile fahren · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen · kein Drift, kein Boost';
+    by('modeBadge').innerHTML='<b>KI-Rennen</b> · Gegner: trainierte RL-Policy (PPO, phase1_v2) · Originalstrecke 640 m · Trainingsphysik';
+  } else by('modeBadge').innerHTML='<b>Arcade</b> · Regelbots · vergrösserte Strecke';
   const profile={name:'',avatar:'Fuchs',car:'Club',tyre:'Standard'};
   let state, lastCards='',lastResults='',lastSignal='',lastRank=0,passUntil=0,phase='';
   const preview=showroom(by('displayKart'));
@@ -80,7 +112,7 @@ export function createPaddock(connect,send,sound){
     } catch { notice('Der Browserspeicher ist nicht verfügbar.'); }
   };
   function signal(html){if(lastSignal!==html){by('startSignal').innerHTML=html;lastSignal=html;}}
-  return {profile,notice,closed(msg){by('joinGrid').disabled=false;by('paddock').hidden=false;notice(msg);if(state){by('clubLobby').hidden=true;by('podium').hidden=true;by('entry').hidden=false;state=null;phase='';signal('');}},
+  return {profile,notice,toast,closed(msg){by('joinGrid').disabled=false;by('paddock').hidden=false;notice(msg);if(state){by('clubLobby').hidden=true;by('podium').hidden=true;by('entry').hidden=false;state=null;phase='';signal('');}},
     render(game){
       state=game;
       const me=game.players.find(p=>p.id===game.player_id);if(!me)return;
@@ -91,15 +123,17 @@ export function createPaddock(connect,send,sound){
       document.body.classList.toggle('on-track',!lobby&&!finished);
       if(lobby||finished){
         signal('');
-        by('seats').textContent=me.waiting?'Du fährst ab dem nächsten Start mit.':`${game.players.length} / 5 Startplätze · ${game.race_laps} Runden`;
-        const cards=game.players.map(p=>`<div class="seat"><span class="face">${pilots[p.avatar].icon}</span><div><b>${escape(p.name)}</b><small>${p.avatar} · ${p.car} / ${p.tyre}</small></div><em>${p.bot?'Bot '+p.level+' · ':p.id===game.host_id?'Host · ':''}${p.ready?'Bereit':'Wartet'}</em></div>`).join('')+'<div class="seat free">Freier Startplatz</div>'.repeat(5-game.players.length);
+        const seats=game.max_players||5;
+        by('seats').textContent=me.waiting?'Du fährst ab dem nächsten Start mit.':`${game.players.length} / ${seats} Startplätze · ${game.race_laps} Runden`;
+        const cards=game.players.map(p=>`<div class="seat"><span class="face">${pilots[p.avatar].icon}</span><div><b>${escape(p.name)}</b><small>${p.bot&&ki?'RL-Policy · PPO':p.avatar+' · '+p.car+' / '+p.tyre}</small></div><em>${p.bot?(ki?'KI ':'Bot ')+p.level+' · ':p.id===game.host_id?'Host · ':''}${p.ready?'Bereit':'Wartet'}</em></div>`).join('')+'<div class="seat free">Freier Startplatz</div>'.repeat(Math.max(0,seats-game.players.length));
         if(cards!==lastCards){by('cards').innerHTML=cards;lastCards=cards;}
         for(const id of ['greenFlag','againStart','plusBot','minusBot','difficulty','copyLink']) by(id).hidden=!host;
-        by('plusBot').disabled=game.players.length>=5;by('minusBot').disabled=!game.players.some(p=>p.bot);
+        by('plusBot').disabled=game.players.length>=seats;by('minusBot').disabled=!game.players.some(p=>p.bot);
         by('clubReady').disabled=me.waiting;by('againReady').disabled=false;
         by('greenFlag').disabled=by('againStart').disabled=!game.players.every(p=>p.ready);
         by('clubReady').textContent=by('againReady').textContent=me.ready?'Bereit ✓':finished?'Bereit zur Revanche':'Bereit melden';
         if(finished){
+          by('podiumKicker').textContent=game.aborted?'RENNEN ABGEBROCHEN':'ZIEL / ROGGWIL';
           const own = game.results.find(p=>p.id===me.id);
           by('saveLap').hidden = !own?.best_flying;
           by('flying').textContent = own?.best_flying

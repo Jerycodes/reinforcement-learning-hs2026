@@ -1,12 +1,14 @@
 import asyncio
 import json
+import math
 import time
 
 import numpy as np
 import pytest
 
 from kart_rl.game.arcade import RoomService
-from kart_rl.game.race import ArcadeKart, RaceRoom
+from kart_rl.game.driver import KeyboardDriver
+from kart_rl.game.race import KI_KEYBOARD, ROOT, ArcadeKart, RaceRoom, TrainingKart
 from kart_rl.kart import Kart
 
 
@@ -295,3 +297,82 @@ def test_short_keyboard_tap_is_gentler_at_speed():
     low, high = [tap(speed, previous=False) for speed in (10, 22)]
     assert 1 < high < low < 2
     assert high < tap(22, previous=True) / 4
+
+
+KI_MODEL = ROOT / "runs/phase1_v2/best.zip"
+
+
+def test_ki_room_uses_training_track_physics_and_observation(tmp_path):
+    room = RaceRoom(results_path=tmp_path / "races.csv", mode="ki", ki_policy=lambda obs: np.zeros(2))
+    assert room.dt == pytest.approx(0.05) and room.max_players == 3
+    human = room.join()
+    env = human.racer.env
+    assert env.track.name == "Race-Inn Roggwil" and env.track.length == pytest.approx(639.6, abs=0.1)
+    assert isinstance(env.kart, TrainingKart) and env.kart.p.max_steer == 0.4
+    assert human.racer.obs.shape == (30,)
+    room.handle(human.id, {"type": "bot", "add": True, "level": "Pro"})
+    room.handle(human.id, {"type": "bot", "add": True, "level": "Pro"})
+    assert [p.name for p in room.players.values() if p.bot] == ["KI (PPO)", "KI (PPO) 2"]
+    bot = next(p for p in room.players.values() if p.bot)
+    # Equal pace: same physics for human and policy, only the human input is shaped like arcade.
+    assert type(bot.racer.env.kart) is type(env.kart) and bot.racer.env.kart.p == env.kart.p
+    assert env.kart.arcade_input and not bot.racer.env.kart.arcade_input
+    assert human.keyboard.steer_rate == 2.2 and human.keyboard.steer_return == 8.0
+    assert room.handle(human.id, {"type": "bot", "add": True}) == "Alle Startplätze sind belegt."
+    room.handle(human.id, {"type": "keys", "up": True, "drift": True, "boost": True})
+    assert not human.drift and not human.boost
+    assert room.message()["game"]["race_mode"] == "ki"
+    with pytest.raises(ValueError):
+        RaceRoom(mode="rally")
+
+
+@pytest.mark.skipif(not KI_MODEL.exists(), reason="phase1_v2 model missing")
+def test_ki_bot_drives_three_clean_laps(tmp_path):
+    pytest.importorskip("stable_baselines3")
+    from kart_rl.game.arcade import load_ki_policy
+
+    room = RaceRoom(laps=3, results_path=tmp_path / "races.csv", mode="ki", ki_policy=load_ki_policy(KI_MODEL))
+    bot = room.join(bot=True)
+    bot.level = "Pro"
+    assert room.start(bot.id)
+    while room.phase != "finished":
+        room.tick()
+    assert len(bot.laps) == 3 and bot.penalty == 0
+    print("KI lap times:", [round(t, 2) for t in bot.laps], "best flying:", bot.best_flying)
+    assert bot.best_flying is not None and bot.best_flying < 60
+    assert "ki" in (tmp_path / "races.csv").read_text()
+
+
+def test_host_can_abort_a_running_race_without_saving(tmp_path):
+    room = RaceRoom(results_path=tmp_path / "races.csv", mode="ki", ki_policy=lambda obs: np.array([0.0, 1.0]))
+    host, guest = room.join(), room.join()
+    room.handle(host.id, {"type": "bot", "add": True, "level": "Pro"})
+    host.ready = guest.ready = True
+    assert room.start(host.id)
+    room.countdown = 0
+    for _ in range(5):
+        room.tick()
+    assert room.handle(guest.id, {"type": "control", "action": "abort_race"}) is not None
+    assert room.phase == "racing"
+    room.handle(host.id, {"type": "control", "action": "abort_race"})
+    game = room.message()["game"]
+    assert room.phase == "finished" and game["aborted"]
+    assert all(row["finish_time"] is None for row in game["results"])
+    assert not (tmp_path / "races.csv").exists()
+    host.ready = guest.ready = True
+    assert room.start(host.id) and not room.message()["game"]["aborted"]
+
+
+def test_stability_aid_stops_keyboard_spins():
+    def worst_slip(kart):
+        keys = KeyboardDriver(*KI_KEYBOARD)
+        kart.reset(0, 0, 0, 13.0)
+        keys.throttle, worst = 1.0, 0.0
+        keys.set_keys({"left": True, "up": True})  # full lock and full throttle at 47 km/h
+        for _ in range(40):
+            kart.step(*keys.action(0.05), 0.05)
+            worst = max(worst, abs(math.degrees(math.atan2(kart.vy, max(kart.vx, 1.0)))))
+        return worst
+
+    assert worst_slip(TrainingKart()) > 45  # the policy's kart spins with held keys
+    assert worst_slip(TrainingKart(arcade_input=True)) < 25
