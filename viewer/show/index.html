@@ -16,7 +16,7 @@
   header strong { letter-spacing:.13em; font-style:italic; white-space:nowrap; }
   header strong i { color:var(--lime); font-style:normal; }
   nav { display:flex; gap:6px; flex:1; min-width:0; overflow:hidden; }
-  @media (max-width:1150px) { nav button span { display:none; } header { gap:14px; } }
+  @media (max-width:1600px) { nav button span { display:none; } header { gap:14px; } }
   nav button { background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); font:600 15px Roboto,sans-serif;
     padding:20px 10px 17px; cursor:pointer; white-space:nowrap; }
   nav button[aria-current=true] { color:var(--fg); border-bottom-color:var(--lime); }
@@ -93,11 +93,32 @@
     padding:22px 44px; border-radius:16px; letter-spacing:-.03em; }
   .cta p { margin:0; color:var(--muted); max-width:60ch; }
   .cta code { color:var(--fg); }
+  .cta a.watch { background:none; color:var(--lime); border:2px solid var(--lime); font-size:clamp(16px,1.4vw,22px); padding:10px 22px; border-radius:12px; }
   footer { position:fixed; right:3vw; bottom:12px; color:#7f9896; font-size:13px; pointer-events:none; }
   .missing { color:#ffb000; }
   #fallback { position:fixed; inset:64px 0 0 0; z-index:4; background:#0b161bf2; display:flex; align-items:center; justify-content:center; }
   #fallback[hidden] { display:none; }
   #fallback img { max-width:92%; max-height:92%; border-radius:18px; }
+  /* lessons, tables, diagrams */
+  .mdp { border-collapse:collapse; font-size:clamp(16px,1.3vw,21px); margin-bottom:22px; }
+  .mdp th { text-align:left; color:var(--lime); padding:8px 18px 8px 0; white-space:nowrap; vertical-align:top; }
+  .mdp td { padding:8px 0; border-bottom:1px solid #20363c; }
+  .lesson { border-left:4px solid var(--lime); padding:6px 0 6px 14px; margin:26px 0 0; font-size:clamp(17px,1.4vw,22px); font-weight:600; }
+  .loop.diagram { flex:1; min-height:0; padding:18px; }
+  .loop.diagram text { font-size:17px; }
+  .loop.diagram .sub { font-size:15px; }
+  .panel.exp { flex:1; justify-content:center; gap:20px; padding:3vh 2vw; }
+  .panel.exp .cmp { font-size:clamp(16px,1.35vw,22px); }
+  .panel.exp .cmp td { padding:14px 8px; }
+  .panel.exp .cmp td:nth-child(2) { font-family:Roboto,sans-serif; color:var(--muted); text-align:left; }
+  .panel.exp .cmp th:nth-child(2) { text-align:left; }
+  .panel.exp .cmp td:nth-child(n+3) { white-space:nowrap; }
+  .ctas { display:flex; gap:4vw; flex-wrap:wrap; justify-content:center; }
+  .ctas > div { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .lessons { list-style:none; counter-reset:l; margin:0; padding:3vh 3vw; display:flex; flex-direction:column; justify-content:center; gap:3vh; height:100%;
+    border:1px solid var(--line); border-radius:22px; background:var(--card); }
+  .lessons li { counter-increment:l; display:flex; align-items:center; gap:24px; font:800 clamp(20px,2.1vw,34px)/1.2 Roboto,sans-serif; }
+  .lessons li::before { content:counter(l); flex:none; width:1.7em; height:1.7em; display:grid; place-items:center; border-radius:50%; background:var(--lime); color:#1b2723; font-style:italic; }
 </style>
 </head>
 <body>
@@ -108,30 +129,30 @@
   <span id="clock" title="Klick: Stoppuhr zurücksetzen">0:00</span>
 </header>
 <main>
-  <section data-title="Die Aufgabe">
+  <section data-title="Aufgabe">
     <div class="text">
-      <p class="kicker">KAPITEL 1 · 1 MIN</p>
-      <h1>Ein Kart lernt selbst fahren</h1>
+      <p class="kicker">1 · AUFGABE · 1 MIN</p>
+      <h1>Niemand zeigt ihm, wie man fährt</h1>
       <ul class="points">
-        <li>Race-Inn Roggwil, Outdoor-Strecke<small>640 m, eng und kurvig, Banden auf beiden Seiten</small></li>
-        <li>Ziel: schnellste Runde<small>aus dem Stand, ohne Bandenkontakt</small></li>
-        <li>Keine Ideallinie vorgegeben<small>der Agent findet die Linie selbst</small></li>
+        <li>Race-Inn Roggwil, 640 m<small>schnellste Runde ohne Bandenkontakt</small></li>
+        <li>Keine Ideallinie, keine Fahrdaten<small>nur Rückmeldung: gut oder schlecht</small></li>
       </ul>
-      <div class="stats"><div class="stat"><b>640 m</b><span>Rundenlänge</span></div><div class="stat"><b id="statBest">…</b><span>beste KI-Runde</span></div><div class="stat"><b>20 Hz</b><span>Entscheidungen pro Sekunde</span></div></div>
+      <div class="stats"><div class="stat"><b id="statBest">…</b><span>beste KI-Runde</span></div><div class="stat"><b>20 Hz</b><span>Entscheidungen pro Sekunde</span></div></div>
     </div>
-    <div class="stage"><div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&trail=0"><span class="tag">Trainierte Policy, beste Runde · Verfolgerkamera</span></div></div>
+    <div class="stage"><div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&trail=0"><span class="tag">Trainierte Policy, beste Runde</span></div></div>
   </section>
 
-  <section data-title="Wie der Agent lernt">
+  <section data-title="MDP">
     <div class="text">
-      <p class="kicker">KAPITEL 2 · 2 MIN</p>
-      <h1>Versuch und Irrtum</h1>
-      <ul class="points">
-        <li>Zustand: 30 Zahlen<small>15 Lidar-Strahlen, Tempo, Kurven 5 bis 70 m voraus, Lage zur Strecke</small></li>
-        <li>Aktion: 2 Zahlen<small>Lenken, Gas oder Bremse</small></li>
-        <li>Belohnung: Meter Fortschritt<small>Bande = −20 und Neustart, Zickzack kostet wenig</small></li>
-        <li>PPO: neuronales Netz 2 × 256<small>30 Mio Schritte, rund 1.5 Stunden auf dem Laptop</small></li>
-      </ul>
+      <p class="kicker">2 · THEORIE: MDP · 1.5 MIN</p>
+      <h1>Das Problem als MDP</h1>
+      <table class="mdp">
+        <tr><th>Zustand s</th><td>30 Werte: Lidar, Tempo, Kurven voraus</td></tr>
+        <tr><th>Aktion a</th><td>Lenken, Gas/Bremse, stetig</td></tr>
+        <tr><th>Reward r</th><td>+1 pro Meter, −20 an der Bande</td></tr>
+        <tr><th>γ</th><td>0.99, Horizont ≈ 5 s</td></tr>
+      </table>
+      <p class="lesson">Die Formulierung entscheidet mehr als der Algorithmus.</p>
     </div>
     <div class="stage">
       <div class="split2">
@@ -140,103 +161,241 @@
             <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d6ff59"/></marker></defs>
             <rect x="130" y="20" width="180" height="88" rx="16" fill="#1d3a40" stroke="#d6ff59" stroke-width="2"/>
             <text class="head" x="220" y="56" text-anchor="middle">Agent</text>
-            <text class="sub" x="220" y="82" text-anchor="middle">PPO-Policy (neuronales Netz)</text>
+            <text class="sub" x="220" y="82" text-anchor="middle">Policy π(a∣s)</text>
             <rect x="130" y="300" width="180" height="88" rx="16" fill="#1d3a40" stroke="#3fd0ff" stroke-width="2"/>
             <text class="head" x="220" y="336" text-anchor="middle">Umgebung</text>
             <text class="sub" x="220" y="362" text-anchor="middle">Kart-Physik + Strecke</text>
             <path d="M320 70 C420 90 420 300 320 330" fill="none" stroke="#d6ff59" stroke-width="3" marker-end="url(#arr)"/>
-            <text x="400" y="190" text-anchor="middle">Aktion</text>
-            <text class="sub" x="400" y="210" text-anchor="middle">Lenken</text>
-            <text class="sub" x="400" y="228" text-anchor="middle">Gas/Bremse</text>
+            <text x="400" y="200" text-anchor="middle">Aktion a</text>
             <path d="M120 330 C20 300 20 90 120 70" fill="none" stroke="#3fd0ff" stroke-width="3" marker-end="url(#arr)"/>
-            <text x="44" y="180" text-anchor="middle">Zustand</text>
-            <text class="sub" x="44" y="198" text-anchor="middle">Lidar, Tempo,</text>
-            <text class="sub" x="44" y="214" text-anchor="middle">Kurven voraus</text>
-            <text x="44" y="246" text-anchor="middle">Belohnung</text>
-            <text class="sub" x="44" y="264" text-anchor="middle">+1 pro Meter</text>
-            <text class="sub" x="44" y="280" text-anchor="middle">−20 Bande</text>
-            <text class="sub" x="220" y="200" text-anchor="middle">20 × pro Sekunde</text>
-            <text class="sub" x="220" y="218" text-anchor="middle">Millionen Mal wiederholt</text>
+            <text x="44" y="190" text-anchor="middle">Zustand s</text>
+            <text x="44" y="236" text-anchor="middle">Reward r</text>
+            <text class="sub" x="220" y="210" text-anchor="middle">20 × pro Sekunde</text>
           </svg>
         </div>
-        <div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&lidar=1&trail=0"><span class="tag">Was der Agent "sieht": 15 Lidar-Strahlen</span></div>
+        <div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&lidar=1&trail=0"><span class="tag">Zustand: 15 Lidar-Strahlen</span></div>
       </div>
     </div>
   </section>
 
-  <section data-title="Lernfortschritt">
+  <section data-title="Reward">
     <div class="text">
-      <p class="kicker">KAPITEL 3 · 3 MIN</p>
-      <h1>So hat er gelernt</h1>
+      <p class="kicker">3 · THEORIE: REWARD · 1.5 MIN</p>
+      <h1>Man bekommt, was man belohnt</h1>
+      <ul class="points">
+        <li>Nur Fortschritt belohnt<small>die Ideallinie entsteht von selbst</small></li>
+        <li>Reward Hacking<small>mit Mittelpunkt-Regel hing das Kart 0.8 m in der Bande</small></li>
+        <li>Mehr Strafen helfen nicht<small>Zeit- und Drift-Strafe brachten nichts</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="loop diagram">
+        <svg viewBox="0 0 640 440" role="img" aria-label="Fortschritt entlang der Mittellinie">
+          <path d="M70 440 L70 210 Q70 90 190 90 L640 90" fill="none" stroke="#ff5a36" stroke-width="134" opacity=".55"/>
+          <path d="M70 440 L70 210 Q70 90 190 90 L640 90" fill="none" stroke="#24383e" stroke-width="122"/>
+          <path d="M70 440 L70 210 Q70 90 190 90 L640 90" fill="none" stroke="#f8f4e3" stroke-width="2" stroke-dasharray="3 17" opacity=".8"/>
+          <path d="M30 440 C30 300 70 190 118 140 C170 92 300 45 640 42" fill="none" stroke="#d6ff59" stroke-width="5"/>
+          <circle cx="118" cy="140" r="7" fill="#d6ff59"/>
+          <text x="240" y="160">Mittellinie = Meterzähler: <tspan style="fill:#d6ff59">+1 pro Meter</tspan></text>
+          <text x="240" y="186" class="sub">Position wird auf die Mittellinie projiziert</text>
+          <text x="150" y="250" style="fill:#d6ff59">Innen schneiden:</text>
+          <text x="150" y="274" class="sub">gleiche Meter, kürzerer Weg</text>
+          <text x="150" y="296" class="sub">= schneller = mehr Reward durch γ</text>
+          <text x="150" y="380" style="fill:#ff5a36">Bande: −20, Episode endet</text>
+          <text x="150" y="402" class="sub">geprüft wird die ganze Kart-Kontur</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section data-title="PPO">
+    <div class="text">
+      <p class="kicker">4 · THEORIE: POLICY GRADIENT · 2 MIN</p>
+      <h1>Von der Tabelle zum Netz</h1>
+      <ul class="points">
+        <li>Q-Tabelle unmöglich<small>Zustand und Aktion sind stetig: Funktionsapproximation</small></li>
+        <li>Actor-Critic mit PPO<small>Critic V(s) nach Bellman, Advantage = besser als erwartet</small></li>
+        <li>PPO selbst implementiert<small>und gegen Stable-Baselines3 geprüft</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="loop diagram">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Actor-Critic">
+          <defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#bbcdca"/></marker></defs>
+          <rect x="20" y="120" width="130" height="100" rx="14" fill="#1d3a40" stroke="#3fd0ff" stroke-width="2"/>
+          <text class="head" x="85" y="165" text-anchor="middle">s</text>
+          <text class="sub" x="85" y="192" text-anchor="middle">30 Werte</text>
+          <rect x="200" y="100" width="90" height="140" rx="14" fill="#1d3a40" stroke="#3d5a5d" stroke-width="2"/>
+          <text x="245" y="176" text-anchor="middle">256</text>
+          <rect x="330" y="100" width="90" height="140" rx="14" fill="#1d3a40" stroke="#3d5a5d" stroke-width="2"/>
+          <text x="375" y="176" text-anchor="middle">256</text>
+          <path d="M152 170 L196 170" stroke="#bbcdca" stroke-width="2" marker-end="url(#arr2)"/>
+          <path d="M292 170 L326 170" stroke="#bbcdca" stroke-width="2" marker-end="url(#arr2)"/>
+          <path d="M422 150 C460 150 460 70 496 70" fill="none" stroke="#bbcdca" stroke-width="2" marker-end="url(#arr2)"/>
+          <path d="M422 190 C460 190 460 270 496 270" fill="none" stroke="#bbcdca" stroke-width="2" marker-end="url(#arr2)"/>
+          <rect x="500" y="20" width="240" height="100" rx="14" fill="#1d3a40" stroke="#d6ff59" stroke-width="2"/>
+          <text class="head" x="620" y="58" text-anchor="middle">Actor π(a∣s)</text>
+          <text class="sub" x="620" y="84" text-anchor="middle">Lenken, Gas als Gauss (μ, σ)</text>
+          <text class="sub" x="620" y="104" text-anchor="middle">σ = Exploration</text>
+          <rect x="500" y="220" width="240" height="100" rx="14" fill="#1d3a40" stroke="#ffb000" stroke-width="2"/>
+          <text class="head" x="620" y="258" text-anchor="middle">Critic V(s)</text>
+          <text class="sub" x="620" y="284" text-anchor="middle">erwarteter Return ab hier</text>
+          <text class="sub" x="620" y="304" text-anchor="middle">V(s) ≈ r + γ·V(s′)</text>
+          <rect x="20" y="350" width="720" height="74" rx="14" fill="#14262d" stroke="#3d5a5d"/>
+          <text x="40" y="381">Advantage  A = Return − V(s)</text>
+          <text class="sub" x="40" y="406">A &gt; 0: Aktion wahrscheinlicher, A &lt; 0: unwahrscheinlicher</text>
+          <text x="470" y="381">Clipping ε = 0.2</text>
+          <text class="sub" x="470" y="406">kleine, stabile Updates</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section data-title="Lernverlauf">
+    <div class="text">
+      <p class="kicker">5 · LERNVERLAUF · 1.5 MIN</p>
+      <h1>Vom Abflug zur Rundenzeit</h1>
       <ul class="points" id="progressPoints"></ul>
-      <p class="note">Klick auf einen Punkt der Kurve oder einen Fahrer: Kamera folgt diesem Stand, Replay startet neu.</p>
+      <p class="lesson">Lernkurve verrauscht: bestes Modell nach Rundenzeit wählen, nicht nach Return.</p>
     </div>
     <div class="stage">
       <div class="curve"><svg id="curve" viewBox="0 0 900 260" preserveAspectRatio="none"></svg></div>
       <div class="legend" id="legend"></div>
-      <div class="frame" id="progressFrame"><span class="tag" id="progressTag">4 Trainingsstände gleichzeitig, gleicher Start</span></div>
+      <div class="frame" id="progressFrame"><span class="tag" id="progressTag">4 Trainingsstände, gleicher Start</span></div>
+    </div>
+  </section>
+
+  <section data-title="Experimente">
+    <div class="text">
+      <p class="kicker">6 · EXPERIMENTE · 1 MIN</p>
+      <h1>Nur faire Vergleiche zählen</h1>
+      <ul class="points">
+        <li>Seeds streuen stärker als der Effekt<small>0.2 s zwischen Seeds, 0.02 s Effekt</small></li>
+        <li>Gleiche Seeds, gleiches Budget, Kontrollgruppe</li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="panel exp">
+        <table class="cmp">
+          <tr><th>Experiment</th><th>Vergleich</th><th>fliegende Runde</th><th>Ergebnis</th></tr>
+          <tr><td>Zeitstrafe im Reward</td><td>3 Seeds, Kontrollgruppe</td><td>52.05 s gegen 52.03 s</td><td class="worse">kein Effekt</td></tr>
+          <tr><td>Drift-Strafe</td><td>gleiche Schrittzahl (14.7 Mio)</td><td>52.70 s gegen 51.90 s</td><td class="worse">langsamer</td></tr>
+          <tr><td>γ 0.997 + Feinabstimmung</td><td>dieselben 30 Runden</td><td>51.85 s gegen 51.90 s</td><td class="better">−0.05 s</td></tr>
+        </table>
+        <p class="note">Streuung Kontrollgruppe (3 Seeds, gleiche Config): 51.91 bis 52.13 s Mittel pro Runde.</p>
+      </div>
     </div>
   </section>
 
   <section data-title="Ergebnis">
     <div class="text">
-      <p class="kicker">KAPITEL 4 · 1 MIN</p>
+      <p class="kicker">7 · ERGEBNIS · 1 MIN</p>
       <h1>Schneller als die Ideallinie</h1>
       <ul class="points">
-        <li>Rundenzeit, fliegende Runde<small>gleiche Physik, gleiche Strecke</small></li>
-        <li>Agent schlägt den geskripteten Ideallinien-Fahrer<small>ohne die Linie je gesehen zu haben</small></li>
-        <li>Abstand zum geschätzten Optimum<small id="gapNote">…</small></li>
+        <li>Ohne die Linie je gesehen zu haben</li>
+        <li>Abstand zum Optimum<small id="gapNote">…</small></li>
       </ul>
     </div>
-    <div class="stage">
-      <div class="bars" id="bars"></div>
-      <p class="note" id="phase2">Ausblick Phase 2: Reifenverschleiss und Boxenstrategie.</p>
-    </div>
+    <div class="stage"><div class="bars" id="bars"></div></div>
   </section>
 
-  <section data-title="Arcade-Bots">
+  <section data-title="Boxenstrategie">
     <div class="text">
-      <p class="kicker">KAPITEL 5 · 2 MIN</p>
-      <h1>Gegner für das Arcade-Rennen</h1>
+      <p class="kicker">8 · NEUER MDP · 1 MIN</p>
+      <h1>Gleiches Werkzeug, anderes Problem</h1>
       <ul class="points">
-        <li>Stufe 1, solo: gleiches Rezept<small id="arcSolo">PPO, fliegende Starts, Bandenkontakt beendet die Episode</small></li>
-        <li>Stufe 2, Multi-Agent<small id="arcMulti">5 Räume mit je 2 lernenden Karts, gemeinsame Policy, Gegner im selben Raum</small></li>
-        <li>Belohnung im Rennen<small>gewonnene Plätze zählen, Kontakte kosten, Auffahren von hinten kostet zusätzlich</small></li>
-        <li>Versuch 1 ist gescheitert<small id="arcFail"></small></li>
+        <li>Eine Entscheidung pro Runde<small>weiterfahren oder Reifen wechseln</small></li>
+        <li>γ = 1<small>nur die Gesamtrennzeit zählt</small></li>
+        <li>Shaping darf das Ziel nicht verändern</li>
       </ul>
-      <p class="note">Strecke und Physik weichen von Phase 1 ab: Die Zeiten sind nicht mit den Kapiteln 1 bis 4 vergleichbar.</p>
+      <p class="note">Stand: Pipeline steht, gelernter Vorteil noch nicht nachgewiesen.</p>
     </div>
     <div class="stage">
-      <div class="curve grow"><svg id="arcCurve" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div>
-      <div class="split2">
-        <div class="panel"><h3>STUFE 2 · VERSUCH 1<em id="arcV1Sub"></em></h3><svg id="arcV1" viewBox="0 0 420 170" preserveAspectRatio="none"></svg><p class="note" id="arcV1Note"></p></div>
-        <div class="panel"><h3>STUFE 2 · VERSUCH 2<em id="arcV2Sub"></em></h3><table class="cmp" id="arcV2"></table><p class="note" id="arcV2Note"></p></div>
+      <div class="bars" id="pitBars">
+        <div class="bar"><span>Ohne Stopp<small>Grip sinkt auf 0.55</small></span><div class="track"><div class="fill" style="background:#ff5a36" data-w="100%"></div></div><b>1142 s</b></div>
+        <div class="bar ki"><span>Ein Stopp<small>nach Runde 4, kostet 12 s</small></span><div class="track"><div class="fill" style="background:#d6ff59" data-w="83.4%"></div></div><b>953 s</b></div>
+        <p class="note">8 Runden, Referenzstrategien mit festem Fahrer. <a id="pitReport" href="strategy/index.html" target="_blank" rel="noopener">Strategie-Report öffnen</a></p>
       </div>
     </div>
   </section>
 
-  <section data-title="Mensch gegen KI">
+  <section data-title="Physik">
     <div class="text">
-      <p class="kicker">KAPITEL 6 · 3 MIN</p>
-      <h1>Wer ist schneller?</h1>
+      <p class="kicker">9 · MENSCH UND PHYSIK · 1.5 MIN</p>
+      <h1>Echte Physik ist für Menschen unfahrbar</h1>
       <ul class="points">
-        <li>Gleiches Kart wie die KI<small>Trainingsphysik, Stabilitätshilfe gegen Dreher, kein Drift, kein Boost</small></li>
-        <li>Gegner: die trainierte Policy<small>läuft live, 20 Entscheidungen pro Sekunde</small></li>
+        <li>Die KI dosiert stufenlos, 20-mal pro Sekunde<small>die Tastatur kennt nur an oder aus</small></li>
+        <li id="humanStat">12 Tastatur-Runden, keine gültig</li>
+        <li>Deshalb eine zweite Physik fürs Spiel</li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="frame" data-viewer="replay=show/replays/human_du.json&replay=show/replays/human_ki.json&cam=chase&follow=0&trail=0"><span class="tag">Rot: Mensch mit Tastatur · Blau: KI</span></div>
+      <div class="panel">
+        <table class="cmp">
+          <tr><th></th><th>Training</th><th>Arcade</th></tr>
+          <tr><td>Fahrmodell</td><td>Reifenkräfte, Rutschen</td><td>kein Rutschen ausser Drift</td></tr>
+          <tr><td>Bande</td><td>Abflug</td><td>kostet nur Tempo</td></tr>
+          <tr><td>Extras</td><td>keine</td><td>Drift, Boost</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section data-title="Arcade">
+    <div class="text">
+      <p class="kicker">10 · NEUE PHYSIK · 2 MIN</p>
+      <h1>Neue Physik, neu lernen</h1>
+      <ul class="points">
+        <li>Neue Physik = neuer MDP<small>50 Werte, 4 Aktionen: Training von vorn</small></li>
+        <li id="arcSolo">Solo schneller als jeder Regelbot</li>
+        <li>Gegen andere Karts: kein Fortschritt<small>zu hohe Lernrate verlernte die Solo-Runde, Gegner zu schwach für ein Lernsignal</small></li>
+      </ul>
+    </div>
+    <div class="stage">
+      <div class="curve grow"><svg id="arcCurve" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div>
+      <div class="panel"><h3>GEGEN ANDERE KARTS<em>Start → Ende, pro Rennen</em></h3><table class="cmp" id="arcMultiTable"></table></div>
+    </div>
+  </section>
+
+  <section data-title="Live">
+    <div class="text">
+      <p class="kicker">11 · LIVE · 2 MIN</p>
+      <h1>Mensch gegen KI</h1>
+      <ul class="points">
         <li>WASD oder Pfeiltasten<small>R = zurücksetzen (+3 s)</small></li>
       </ul>
     </div>
     <div class="stage">
       <div class="cta">
-        <p class="kicker">KI-RENNEN · BIS 3 KARTS</p>
-        <a id="raceLink" href="#" target="_blank" rel="noopener">Rennen öffnen →</a>
-        <p>Öffnet die Lobby im Modus KI-Rennen in einem neuen Tab. Name eingeben, in der Lobby "+ KI" (1 bis 2 Mal), Bereit, Rennen starten. Esc zweimal bricht ab, "← Zur Präsentation" führt zurück.</p>
+        <div class="ctas">
+          <div><p class="kicker">ECHTE PHYSIK</p><a id="raceLink" href="#" target="_blank" rel="noopener">KI-Rennen →</a><p>gegen die Phase-1-Policy, mit Stabilitätshilfe</p><a id="watchKiLink" class="watch" href="#" target="_blank" rel="noopener">KI zuschauen →</a></div>
+          <div><p class="kicker">ARCADE-PHYSIK</p><a id="arcadeLink" href="#" target="_blank" rel="noopener">Arcade →</a><p>gegen die Arcade-Policy und Regelbots</p><a id="watchArcadeLink" class="watch" href="#" target="_blank" rel="noopener">KI zuschauen →</a></div>
+        </div>
         <p id="raceHint"></p>
       </div>
     </div>
   </section>
+
+  <section data-title="Fazit">
+    <div class="text">
+      <p class="kicker">12 · FAZIT · 1 MIN</p>
+      <h1>Was wir mitnehmen</h1>
+      <p class="note">Grenzen: nur Simulation, eine Strecke, wenige Seeds.</p>
+    </div>
+    <div class="stage">
+      <ol class="lessons">
+        <li>Die Formulierung des MDP entscheidet</li>
+        <li>Der Agent optimiert den Reward, nicht unsere Absicht</li>
+        <li>Deep RL macht stetige Probleme lösbar</li>
+        <li>RL ist verrauscht: nur faire Vergleiche zählen</li>
+        <li>Lernbar ist nicht gleich spielbar</li>
+      </ol>
+    </div>
+  </section>
 </main>
 <div id="fallback" hidden><img alt="Notfall-GIF: beste Runde der KI"></div>
-<footer>← → oder Leertaste: Kapitel · 1 bis 6: direkt · F: Vollbild · G: Notfall-GIF</footer>
+<footer>← → oder Leertaste: Folie · 1 bis 9, 0: direkt · F: Vollbild · G: Notfall-GIF</footer>
 <script type="module">
 const $ = id => document.getElementById(id);
 const sections = [...document.querySelectorAll('section')];
@@ -262,15 +421,15 @@ function go(i) {
     if (j === i && !frame) { frame = document.createElement('iframe'); frame.src = viewerUrl(f.dataset.viewer); f.prepend(frame); }
     if (j !== i && frame) frame.remove();
   }
-  if (i === 3) requestAnimationFrame(() => document.querySelectorAll('.fill').forEach(el => el.style.width = el.dataset.w));
-  else document.querySelectorAll('.fill').forEach(el => el.style.width = 0);
+  document.querySelectorAll('.fill').forEach(el => el.style.width = 0);
+  requestAnimationFrame(() => sections[i].querySelectorAll('.fill').forEach(el => el.style.width = el.dataset.w));
   history.replaceState(null, '', `#${i + 1}`);
   startClock();
 }
 addEventListener('keydown', e => {
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(current + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(current - 1); }
-  else if (/^[1-6]$/.test(e.key)) go(+e.key - 1);
+  else if (/^[0-9]$/.test(e.key)) go(e.key === '0' ? 9 : +e.key - 1);
   else if (e.key === 'g' || e.key === 'G') {
     // Emergency view if a WebGL viewer hangs: GIF of the best lap (scripts/build_show.py --gif).
     const box = $('fallback'), img = box.querySelector('img');
@@ -282,7 +441,7 @@ addEventListener('keydown', e => {
 // iframes swallow key presses once clicked: hand focus back to the page.
 addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') document.activeElement.blur(), window.focus(); }, 0));
 
-// ---------------------------------------------------------------- stopwatch (10 min talk)
+// ---------------------------------------------------------------- stopwatch (15 min talk)
 let clockStart = null;
 function startClock() { if (clockStart === null && current > 0) clockStart = performance.now(); }
 $('clock').onclick = () => { clockStart = null; $('clock').textContent = '0:00'; };
@@ -290,14 +449,18 @@ setInterval(() => {
   if (clockStart === null) return;
   const s = Math.floor((performance.now() - clockStart) / 1000);
   $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('clock').style.color = s > 600 ? '#ff5a36' : s > 540 ? '#ffb000' : '';
+  $('clock').style.color = s > 900 ? '#ff5a36' : s > 840 ? '#ffb000' : '';
 }, 500);
 
-// ---------------------------------------------------------------- chapter 6 link
+// ---------------------------------------------------------------- live race links
 const wsPort = query.get('ws') || '8765';
 // Training mode = experiment dashboard, its own server (python -m kart_rl.dashboard, default port 8080).
 $('dashLink').href = `${location.protocol}//${location.hostname}:${encodeURIComponent(query.get('dash') || '8080')}/`;
 $('raceLink').href = `../index.html?game&arcade&ws=${encodeURIComponent(wsPort)}&mode=ki&show`;
+$('arcadeLink').href = `../index.html?game&arcade&ws=${encodeURIComponent(wsPort)}&show`;
+// Watch mode: no own kart, the policy drives one lap alone (R = new lap).
+$('watchKiLink').href = `../index.html?game&arcade&ws=${encodeURIComponent(wsPort)}&mode=ki&show&watch`;
+$('watchArcadeLink').href = `../index.html?game&arcade&ws=${encodeURIComponent(wsPort)}&show&watch`;
 $('raceHint').innerHTML = `Server läuft mit <code>scripts/praesentation.sh</code> (WebSocket-Port ${wsPort}).`;
 
 // ---------------------------------------------------------------- data
@@ -308,11 +471,12 @@ try { arcade = await json('data/arcade.json'); } catch { arcade = null; }
 
 if (summary) {
   const best = summary.best?.best_flying;
-  $('statBest').textContent = best ? `${best.toFixed(1)} s` : '–';
+  $('statBest').textContent = fmtTime(best);
   progress = summary.progress || [];
   buildBars();
-  if (summary.strategy_report)
-    $('phase2').innerHTML = `Ausblick Phase 2: Reifenverschleiss und Boxenstrategie. <a href="${summary.strategy_report}" target="_blank" rel="noopener">Strategie-Report öffnen</a>`;
+  if (summary.strategy_report) $('pitReport').href = summary.strategy_report;
+  const h = summary.human;
+  if (h) $('humanStat').innerHTML = `${h.laps} Tastatur-Runden, ${h.valid ? h.valid + ' gültig' : 'keine gültig'}<small>beste ${h.best.toFixed(1)} s${h.best_valid ? '' : ' mit Bandenkontakt'}, KI ${best ? best.toFixed(1) + ' s' : ''} ohne</small>`;
 } else {
   for (const id of ['progressPoints', 'bars']) $(id).innerHTML = '<p class="missing">Daten fehlen: python scripts/build_show.py ausführen.</p>';
 }
@@ -321,15 +485,18 @@ buildArcade();
 go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
 addEventListener('hashchange', () => go((parseInt(location.hash.slice(1)) || 1) - 1));
 
-// ---------------------------------------------------------------- chapter 3
+// ---------------------------------------------------------------- slide 5: learning progress
 function describe(p) {
   if (p.lap_times.length) return `${p.lap_times.length} Runden, beste ${fmtTime(Math.min(...p.lap_times.slice(1).concat(p.lap_times.length === 1 ? p.lap_times : [])))}`;
   return `Abflug nach ${Math.round(p.distance)} m`;
 }
 function buildProgress() {
   if (!progress.length) return;
-  $('progressPoints').innerHTML = progress.map((p, i) =>
-    `<li><span style="color:${COLORS[i]}">●</span> ${fmtSteps(p.step)} Schritte<small>${describe(p)}</small></li>`).join('');
+  const rows = evalData?.rows || [], lap = r => r.flying ?? r.standing;
+  const first = rows.find(r => lap(r) != null), bestRow = rows.reduce((a, r) => lap(r) != null && (!a || lap(r) < lap(a)) ? r : a, null);
+  $('progressPoints').innerHTML = (first ? `<li>Erste ganze Runde nach ${fmtSteps(first.steps)} Schritten<small>davor nur Abflüge</small></li>` : '')
+    + (bestRow ? `<li>${fmtTime(lap(bestRow))} nach ${fmtSteps(bestRow.steps)} Schritten<small>Exploration früh sichtbar, später sauber</small></li>` : '')
+    + (summary.best?.best_flying ? `<li>Bestes Modell ${fmtTime(summary.best.best_flying)}<small>gleiche Config, anderer Seed: Streuung siehe Folie 6</small></li>` : '');
   $('legend').innerHTML = progress.map((p, i) =>
     `<button data-i="${i}" aria-pressed="${i === progress.length - 1}"><i style="background:${COLORS[i]}"></i>${fmtSteps(p.step)} <small>${describe(p)}</small></button>`).join('');
   $('legend').onclick = e => { const b = e.target.closest('button'); if (b) follow(+b.dataset.i); };
@@ -359,8 +526,8 @@ function drawCurve() {
   for (const s of [1e5, 3e5, 1e6, 3e6, 1e7, 3e7].filter(s => s <= maxSteps * 1.01)) out += `<text x="${lx(s)}" y="${H - 14}" text-anchor="middle">${fmtSteps(s)}</text>`;
   out += `<text x="${W - R}" y="${H - 1}" text-anchor="end">Trainingsschritte (log)</text>`;
   const ref = summary?.references || {};
-  for (const [name, val, color] of [['Ideallinie', ref['Ideallinien-Fahrer'], '#3fd0ff'], ['Optimum', ref['Modell-Optimum (Schätzung)'], '#7cff6b']])
-    if (val) out += `<line x1="${L}" x2="${W - R}" y1="${ly(val)}" y2="${ly(val)}" stroke="${color}" stroke-dasharray="6 6" opacity=".7"/><text x="${L + 6}" y="${ly(val) - 6}" style="fill:${color}">${name} ${val.toFixed(1)} s</text>`;
+  for (const [name, val, color, x] of [['Ideallinie', ref['Ideallinien-Fahrer'], '#3fd0ff', L + 6], ['Optimum', ref['Modell-Optimum (Schätzung)'], '#7cff6b', L + 6], ['Bestes Modell', summary?.best?.best_flying, '#ffffff', W - R - 260]])
+    if (val) out += `<line x1="${L}" x2="${W - R}" y1="${ly(val)}" y2="${ly(val)}" stroke="${color}" stroke-dasharray="6 6" opacity=".7"/><text x="${x}" y="${ly(val) + (name === 'Bestes Modell' ? 16 : -6)}" style="fill:${color}">${name} ${val.toFixed(name === 'Bestes Modell' ? 2 : 1)} s</text>`;
   const pts = rows.filter(r => (r.flying ?? r.standing) != null).map(r => `${lx(r.steps).toFixed(1)},${ly(r.flying ?? r.standing).toFixed(1)}`);
   if (pts.length) out += `<polyline points="${pts.join(' ')}" fill="none" stroke="#d6ff59" stroke-width="2.5"/>`;
   for (const r of rows.filter(r => (r.flying ?? r.standing) == null)) out += `<circle cx="${lx(r.steps)}" cy="${T + 6}" r="3.5" fill="#ff5a36" opacity=".8"/>`;
@@ -374,7 +541,7 @@ function drawCurve() {
   svg.onclick = e => { const g = e.target.closest('.pick'); if (g) follow(+g.dataset.i); };
 }
 
-// ---------------------------------------------------------------- chapter 4
+// ---------------------------------------------------------------- slide 7: result bars
 function buildBars() {
   const ref = summary.references || {}, base = summary.baselines || {};
   const items = [
@@ -391,32 +558,34 @@ function buildBars() {
   if (ki && opt) $('gapNote').textContent = `${(ki - opt).toFixed(1)} s über dem Optimum, ${line ? (line - ki).toFixed(1) + ' s schneller als die Ideallinie' : ''}`;
 }
 
-// ---------------------------------------------------------------- chapter 5: arcade bots
+// ---------------------------------------------------------------- slide 10: arcade
 // Everything comes from data/arcade.json (scripts/build_show.py); a value missing there stays empty.
 // function declarations (hoisted): buildArcade() runs above, before this point is reached
-function f1(v) { return v == null ? '' : v.toFixed(1); }
 function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
-function sum(a) { return a.reduce((x, y) => x + y, 0); }
 function buildArcade() {
-  if (!arcade) {
-    for (const id of ['arcV1Note', 'arcV2Note']) $(id).innerHTML = '<span class="missing">Daten fehlen: python scripts/build_show.py --arcade-only</span>';
-    return;
-  }
-  const tr = arcade.track || {}, solo = arcade.solo, bots = arcade.rule_bots || {};
-  const soloRows = solo?.rows || [];
-  const last = soloRows.at(-1), bestSolo = Math.min(...soloRows.map(r => r.flying).filter(v => v != null));
-  const parts = ['PPO, fliegende Starts, Bandenkontakt beendet die Episode'];
-  if (tr.length_m) parts.push(`${tr.name}, ${tr.length_m.toFixed(1)} m, ${tr.hz} Hz`);
-  if (last) parts.push(`${fmtSteps(last.steps)} Schritte in ${Math.round(last.wall_s / 3600)} h`);
-  $('arcSolo').textContent = parts.join(' · ');
-  const m1 = arcade.multi1, m2 = arcade.multi2;
-  if (m1 || m2) {
-    const m = m2 || m1;
-    $('arcMulti').textContent = `${m.rooms} Räume mit je ${m.learners} lernenden Karts, gemeinsame Policy, Gegner im selben Raum, ${m.window}-s-Szenarien aus dem Grid oder einem dichten Pulk`;
-  }
+  if (!arcade) { $('arcMultiTable').innerHTML = '<tr><td class="missing">Daten fehlen: python scripts/build_show.py --arcade-only</td></tr>'; return; }
+  const soloRows = arcade.solo?.rows || [], bots = arcade.rule_bots || {};
+  const bestSolo = Math.min(...soloRows.map(r => r.flying).filter(v => v != null));
+  const bestBot = Math.min(...Object.values(bots).map(b => b.best_flying).filter(v => v != null));
+  if (isFinite(bestSolo)) $('arcSolo').innerHTML = `Solo: ${bestSolo.toFixed(1)} s<small>bester Regelbot ${isFinite(bestBot) ? bestBot.toFixed(1) + ' s' : '–'}</small>`;
   drawArcadeCurve(soloRows, bots, bestSolo);
-  drawAttempt1(m1);
-  buildAttempt2(m2);
+  // multi-agent attempts: first and last evaluation, averaged over the races of that evaluation
+  const ends = m => {
+    if (!m?.rows?.length) return null;
+    const by = new Map();
+    for (const r of m.rows) by.set(r.steps, [...(by.get(r.steps) || []), r]);
+    const steps = [...by.keys()].sort((x, y) => x - y), st = rs => ({
+      solo: rs[0].solo_flying, contacts: mean(rs.map(r => r.contacts)), faults: mean(rs.map(r => r.faults)),
+      wins: rs.filter(r => r.place === 1).length / rs.length });
+    return { steps: steps.at(-1), a: st(by.get(steps[0])), z: st(by.get(steps.at(-1))) };
+  };
+  const cols = [['Versuch 1', ends(arcade.multi1)], ['Versuch 2', ends(arcade.multi2)]].filter(c => c[1]);
+  const cell = (x, y, fmt, lower = true) => `<td class="${x === y ? '' : (y < x) === lower ? 'better' : 'worse'}">${fmt(x)} → ${fmt(y)}</td>`;
+  const t = v => v == null ? '–' : `${v.toFixed(1)} s`, n = v => v.toFixed(1), pct = v => `${Math.round(v * 100)} %`;
+  $('arcMultiTable').innerHTML = `<tr><th></th>${cols.map(([k, c]) => `<th>${k} · ${fmtSteps(c.steps)}</th>`).join('')}</tr>`
+    + `<tr><td>Solo-Runde</td>${cols.map(([, c]) => cell(c.a.solo, c.z.solo, t)).join('')}</tr>`
+    + `<tr><td>Kontakte</td>${cols.map(([, c]) => cell(c.a.contacts, c.z.contacts, n)).join('')}</tr>`
+    + `<tr><td>Siege</td>${cols.map(([, c]) => cell(c.a.wins, c.z.wins, pct, false)).join('')}</tr>`;
 }
 
 function drawArcadeCurve(rows, bots, bestSolo) {
@@ -450,57 +619,6 @@ function drawArcadeCurve(rows, bots, bestSolo) {
   $('arcCurve').innerHTML = out;
 }
 
-function drawAttempt1(m) {
-  if (!m) { $('arcV1Note').textContent = ''; return; }
-  const rows = m.rows.filter(r => r.finish_time != null);
-  $('arcV1Sub').textContent = `${fmtSteps(m.total_timesteps)} Schritte, Gegner: Regelbots und Kopien`;
-  const W = 420, H = 170, L = 44, R = 30, T = 10, B = 22;
-  const maxS = Math.max(...m.rows.map(r => r.steps), 1);
-  const ts = rows.map(r => r.finish_time), lo = Math.floor(Math.min(...ts)), hi = Math.ceil(Math.max(...ts));
-  const maxF = Math.max(...m.rows.map(r => r.faults), 1);
-  const lx = v => L + v / maxS * (W - L - R), ly = v => T + (hi - v) / Math.max(hi - lo, 1) * (H - T - B);
-  const bw = Math.max(2, (W - L - R) / m.rows.length * .6);
-  let out = '';
-  for (let t = lo; t <= hi; t++) out += `<line x1="${L}" x2="${W - R}" y1="${ly(t)}" y2="${ly(t)}" stroke="#2a4248"/><text x="${L - 6}" y="${ly(t) + 4}" text-anchor="end">${t} s</text>`;
-  for (const r of m.rows) if (r.faults) { const h = r.faults / maxF * (H - T - B) * .5; out += `<rect x="${lx(r.steps) - bw / 2}" y="${H - B - h}" width="${bw}" height="${h}" fill="#ff5a36" opacity=".75"/>`; }
-  out += `<polyline points="${rows.map(r => `${lx(r.steps).toFixed(1)},${ly(r.finish_time).toFixed(1)}`).join(' ')}" fill="none" stroke="#d6ff59" stroke-width="2.5"/>`;
-  out += `<text x="${L}" y="${H - 4}">0</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${fmtSteps(maxS)}</text>`;
-  out += `<text x="${L + 6}" y="${T + 12}" style="fill:#d6ff59">▬ Rennzeit gegen ${m.rows[0].level}</text><text x="${L + 6}" y="${T + 28}" style="fill:#ff5a36">▮ Auffahren von hinten</text>`;
-  $('arcV1').innerHTML = out;
-  const a = m.rows[0], z = m.rows.at(-1);
-  const txt = `Rennzeit ${f1(a.finish_time)} → ${f1(z.finish_time)} s, Auffahren ${a.faults} → ${z.faults}, Solo-Runde ${f1(a.solo_flying)} → ${f1(z.solo_flying)} s. `
-    + `Stufe 1 gewann schon jedes Rennen: die Regelbots waren zu schwach, der Platzbonus brachte nichts mehr.`;
-  $('arcV1Note').textContent = txt;
-  $('arcFail').textContent = `langsamer (${f1(a.finish_time)} → ${f1(z.finish_time)} s Rennzeit) und nicht sauberer: Lernerfahrung, Gegner zu schwach`;
-}
-
-function buildAttempt2(m) {
-  if (!m) { $('arcV2').innerHTML = ''; return; }
-  const by = new Map();
-  for (const r of m.rows) by.set(r.steps, [...(by.get(r.steps) || []), r]);
-  const steps = [...by.keys()].sort((a, b) => a - b);
-  const s0 = steps[0], sN = steps.at(-1);
-  $('arcV2Sub').textContent = `nur Kopien als Gegner, Rammstrafe ${m.reward_contact_fault}, Lernrate ${m.learning_rate}`;
-  const stat = rs => {
-    const fin = rs.filter(r => r.finish_time != null);
-    return { n: rs.length, wins: rs.filter(r => r.place === 1).length, time: mean(fin.map(r => r.finish_time)),
-             contacts: sum(rs.map(r => r.contacts)), faults: sum(rs.map(r => r.faults)), solo: rs[0]?.solo_flying };
-  };
-  const a = stat(by.get(s0)), z = stat(by.get(sN));
-  const cls = (x, y, lowerIsBetter = true) => x == null || y == null || x === y ? '' : ((y < x) === lowerIsBetter ? 'better' : 'worse');
-  const row = (label, x, y, fmt, lower = true) => `<tr><td>${label}</td><td>${fmt(x)}</td><td class="${cls(x, y, lower)}">${fmt(y)}</td></tr>`;
-  const n = v => v == null ? '' : String(v), t = v => v == null ? '' : `${v.toFixed(2)} s`;
-  $('arcV2').innerHTML = `<tr><th></th><th>Schritt 0<br>(= Stufe 1)</th><th>nach ${fmtSteps(sN)}<br>Schritten</th></tr>`
-    + row('Siege', a.wins, z.wins, v => `${v} / ${a.n}`, false)
-    + row('Ø Rennzeit', a.time, z.time, t)
-    + row('Kontakte', a.contacts, z.contacts, n)
-    + row('Auffahren von hinten', a.faults, z.faults, n)
-    + row('Solo-Runde fliegend', a.solo, z.solo, t);
-  const levels = [...new Set(by.get(s0).map(r => r.level))].join(' und ');
-  const opp = [...new Set(by.get(s0).map(r => r.opponents))].join(', ');
-  $('arcV2Note').textContent = `${a.n} Rennen pro Auswertung gegen Regelbots ${levels} mit ${opp} Gegnern. `
-    + (m.total_timesteps && sN < m.total_timesteps ? `Stand der Daten: ${fmtSteps(sN)} von ${fmtSteps(m.total_timesteps)} Schritten.` : '');
-}
 </script>
 </body>
 </html>

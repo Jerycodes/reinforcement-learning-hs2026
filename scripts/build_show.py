@@ -6,13 +6,14 @@
 - eval.csv of the run as JSON (learning curve) and a summary with lap times
 - a copy of runs/strategy_report (phase 2 outlook)
 - arcade-bot chapter: eval.csv of arcade_v2, arcade_v2_multi, arcade_v2_multi2 and rule-bot laps (data/arcade.json)
+- fastest recorded keyboard lap of a human plus the KI ghost of that session (physics chapter)
 - optional fallback GIF of the best lap (--gif)
 
 Everything lands in viewer/show/, because the arcade HTTP server only serves viewer/ and kart_rl/data/.
 
     python scripts/build_show.py                      # run phase1_show, fallback phase1_v2
     python scripts/build_show.py --run phase1_show --steps 200000 1000000 5000000 30000000 --gif
-    python scripts/build_show.py --arcade-only        # only data/arcade.json (seconds)
+    python scripts/build_show.py --arcade-only        # only data/arcade.json and the human replays (seconds)
 """
 
 import argparse
@@ -139,6 +140,27 @@ def arcade_data():
     print(f"wrote {OUT / 'data/arcade.json'}, rule bots {({k: v['best_flying'] for k, v in bots.items()})}")
 
 
+def human_replays():
+    """Copy the session of the fastest human keyboard lap (runs/human/laps.csv) and its KI ghost."""
+    laps = ROOT / "runs/human/laps.csv"
+    if not laps.exists():
+        print("warning: runs/human/laps.csv missing, physics chapter without human replay")
+        return None
+    best = min(read_csv(laps), key=lambda r: float(r["lap_time_s"]))
+    src = ROOT / "replays/human"
+    files = {"du": src / f"{best['driver']}_{best['run']}_du.json", "ki": src / f"{best['driver']}_{best['run']}_KI.json"}
+    if not all(f.exists() for f in files.values()):
+        print(f"warning: replays of human run {best['run']} missing")
+        return None
+    for name, f in files.items():
+        shutil.copy2(f, OUT / f"replays/human_{name}.json")
+    valid = [r for r in read_csv(laps) if r["valid"] == "1"]
+    info = {"laps": sum(1 for _ in read_csv(laps)), "valid": len(valid),
+            "best": float(best["lap_time_s"]), "best_valid": best["valid"] == "1"}
+    print(f"human replay: {best['driver']} {best['run']} ({info})")
+    return info
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", default="phase1_show", help="run with checkpoints and eval.csv")
@@ -153,9 +175,14 @@ def main():
     (OUT / "replays").mkdir(parents=True, exist_ok=True)
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     arcade_data()
+    human = human_replays()
     if args.arcade_only:
+        if human and (OUT / "data/summary.json").exists():
+            summary = json.loads((OUT / "data/summary.json").read_text())
+            summary["human"] = human
+            (OUT / "data/summary.json").write_text(json.dumps(summary, indent=1))
         return
-    summary = {"references": load_reference_lap_times(), "progress": [], "baselines": {}}
+    summary = {"references": load_reference_lap_times(), "progress": [], "baselines": {}, "human": human}
 
     # learning progress: replays of checkpoints
     found = checkpoints(args.run)

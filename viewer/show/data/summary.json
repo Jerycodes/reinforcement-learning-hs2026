@@ -67,5 +67,11 @@
   "best_flying": 51.85
  },
  "curve_run": "phase1_show",
- "strategy_report": "strategy/index.html"
+ "strategy_report": "strategy/index.html",
+ "human": {
+  "laps": 12,
+  "valid": 0,
+  "best": 62.5,
+  "best_valid": false
+ }
 }
