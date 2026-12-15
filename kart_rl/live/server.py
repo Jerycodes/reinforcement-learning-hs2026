@@ -227,7 +227,7 @@ async def main_async(args):
     root = Path(__file__).resolve().parents[2]
     if args.http:
         serve_http(root, args.http)
-        print(f"viewer: http://localhost:{args.http}/viewer/?live")
+        print(f"viewer: http://localhost:{args.http}/viewer/?live&ws={args.ws}")
     async with websockets.serve(server.handler, "127.0.0.1", args.ws, max_size=2**22):
         print(f"websocket: ws://localhost:{args.ws}  policy: {args.policy}  (Ctrl+C to stop)")
         await server.sim_loop()
@@ -236,15 +236,22 @@ async def main_async(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", default="baseline:raceline", help="model file (.zip/.pt) or baseline:raceline|centerline")
-    ap.add_argument("--ws", type=int, default=8765, help="websocket port")
-    ap.add_argument("--http", type=int, default=8000, help="static http port for the viewer (0 = off)")
+    ap.add_argument("--ws", type=int, default=None, help="websocket port (default 8765, or KART_RL_PORT_BASE + 1)")
+    ap.add_argument("--http", type=int, default=None,
+                    help="static http port for the viewer (default 8000, or KART_RL_PORT_BASE; 0 = off)")
     ap.add_argument("--speed", type=float, default=1.0, help="simulation speed factor (0 = max)")
     ap.add_argument("--open", action="store_true", help="open the viewer in the browser")
     args = ap.parse_args()
+    from .. import multiuser
+
+    if args.ws is None:
+        args.ws = multiuser.ws_port()
+    if args.http is None:
+        args.http = multiuser.http_port()
     if args.open and args.http:
         import webbrowser
 
-        threading.Timer(1.0, lambda: webbrowser.open(f"http://localhost:{args.http}/viewer/?live")).start()
+        threading.Timer(1.0, lambda: webbrowser.open(f"http://localhost:{args.http}/viewer/?live&ws={args.ws}")).start()
     try:
         asyncio.run(main_async(args))
     except KeyboardInterrupt:

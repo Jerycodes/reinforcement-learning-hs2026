@@ -237,11 +237,14 @@ async def main_async(args):
 
 
 def main():
+    from .. import multiuser  # personal port block on shared machines (KART_RL_PORT_BASE)
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", default="baseline:raceline", help="ghost: model file (.zip/.pt) or baseline:raceline|centerline")
     ap.add_argument("--name", default="du", help="driver name for the leaderboard and replay files")
-    ap.add_argument("--ws", type=int, default=8765, help="websocket port")
-    ap.add_argument("--http", type=int, default=8000, help="static http port for the viewer (0 = off)")
+    ap.add_argument("--ws", type=int, default=multiuser.ws_port(), help="websocket port (8765, or KART_RL_PORT_BASE + 1)")
+    ap.add_argument("--http", type=int, default=multiuser.http_port(),
+                    help="static http port for the viewer (8000, or KART_RL_PORT_BASE; 0 = off)")
     ap.add_argument("--countdown", type=float, default=3.0, help="seconds on the grid before the start")
     ap.add_argument("--open", action="store_true", help="open the viewer in the browser")
     ap.add_argument("--arcade-policy", default="runs/arcade_v2/best.zip",

@@ -15,9 +15,16 @@ from pathlib import Path
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--port", type=int, default=None, help="default 8000, or KART_RL_PORT_BASE")
     ap.add_argument("--no-open", action="store_true")
     args = ap.parse_args()
+    if args.port is None:
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from kart_rl import multiuser
+
+        args.port = multiuser.http_port()
     root = Path(__file__).resolve().parents[1]
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)

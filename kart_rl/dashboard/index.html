@@ -140,7 +140,7 @@ async function loadSchema() {
   if (refs['Ideallinien-Fahrer']) REFS.push([refs['Ideallinien-Fahrer'], `Ideallinie ${fmtRef(refs['Ideallinien-Fahrer'])}`]);
   if (refs['Modell-Optimum (Schätzung)']) REFS.push([refs['Modell-Optimum (Schätzung)'], `Optimum ${fmtRef(refs['Modell-Optimum (Schätzung)'])}`]);
   if (REFS.length) $('chartHelp').textContent = `Gestrichelt: Ideallinien-Fahrer ${fmtRef(REFS[0][0])} s` + (REFS[1] ? ` und Modell-Optimum ${fmtRef(REFS[1][0])} s` : '') + '. Lücken = Evaluation ohne ganze Runde (Bandenkontakt).';
-  $('hdr').textContent = `${d.cpu_count} CPU-Kerne`;
+  $('hdr').textContent = d.max_envs ? `Budget ${d.max_envs} von ${d.cpu_count} CPU-Kernen` : `${d.cpu_count} CPU-Kerne`;
   $('base').innerHTML = CONFIGS.filter(c => c.config).map(c => `<option value="${c.name}" ${c.name === 'phase1_ppo' ? 'selected' : ''}>${c.name}</option>`).join('');
   $('tips').innerHTML = d.tips.map(t => `<li>${t}</li>`).join('');
   buildForm();

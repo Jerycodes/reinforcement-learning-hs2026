@@ -101,6 +101,21 @@ die Tabelle zeigt alle Läufe unter `runs/` mit Rundenzeit, Status, Log und Conf
 vergleicht die Lernkurven. Configs + `runs/<name>/eval.csv` + `best.zip` pushen, dann sehen die
 anderen die Läufe nach `git pull` in ihrem Dashboard und können darauf aufbauen (`docs/viewer.md`).
 
+## Mehrere Personen auf einem Rechner (z. B. Mac Studio)
+
+Alle Server hören nur auf `127.0.0.1`. Auf einem geteilten Rechner teilen sich alle Konten diese
+Ports und die CPU. Drei optionale Umgebungsvariablen pro Konto (z. B. in `~/.zprofile`):
+
+| Variable | Wirkung |
+|---|---|
+| `KART_RL_PORT_BASE=18100` | eigener Block von 100 Ports: Viewer +0, Websocket +1, TensorBoard-Vorschlag +6, Streams aus dem Dashboard +10 bis +29, Dashboard +80 |
+| `KART_RL_MAX_ENVS=6` | CPU-Budget: höchstens so viele parallele Umgebungen pro Training (PBT: Worker × Envs) und gleich viele PyTorch-Threads fürs Update |
+| `KART_RL_THREADS=2` | PyTorch-Threads explizit setzen |
+
+Ohne die Variablen bleibt alles wie bisher. Fernzugriff: SSH-Tunnel auf die Ports des eigenen
+Blocks (Dashboard +80, Streams +10 bis +29), dann `http://localhost:<Basis+80>/` im eigenen
+Browser. Details: `kart_rl/multiuser.py`.
+
 ## Selbst fahren: Mensch gegen KI (Spiel-Modus)
 
 **Neu auf dem Feature-Branch: Arcade-Multiplayer.** Mit
@@ -184,6 +199,7 @@ kart_rl/                 Python-Paket
   live/                  Websocket-Streaming (Training) und Live-Server mit Parameter-Panel
   game/                  Spiel-Modus: Tastatur gegen das Modell, Rundenzeiten, Replays, Demos
   dashboard/             Experiment-Dashboard (Webseite: Parameter, Start/Stop, Vergleich)
+  multiuser.py           Portblock und CPU-Budget pro Person auf geteilten Rechnern
   data/                  Streckendaten (JSON + Maske), Ideallinie
 viewer/                  3D-Viewer (Three.js, Browser)
 train/

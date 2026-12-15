@@ -76,9 +76,10 @@ committen (Checkpoints und TensorBoard-Logs sind git-ignoriert). Nach `git pull`
 Läufe der anderen in der Tabelle und im Vergleichs-Chart, und ihre Configs stehen als Basis für
 neue Experimente zur Auswahl.
 
-Ports: Dashboard 8080 (`--port` ändert das), Live-Streams ab 8765 aufwärts (pro gestartetem
-Lauf einer). Ein separat gestarteter `kart_rl.live.server` oder ein Training mit `--stream`
-belegt 8765 ebenfalls – dann vorher beenden.
+Ports: Dashboard 8080 (`--port` ändert das), Live-Streams aus dem Bereich 8765–8864 (pro
+gestartetem Lauf einer; belegte Ports werden übersprungen, Ports beendeter Läufe wiederverwendet).
+Auf einem Rechner, den mehrere Personen teilen, bekommt jede Person mit `KART_RL_PORT_BASE` einen
+eigenen Portblock und mit `KART_RL_MAX_ENVS` ein CPU-Budget (README, «Mehrere Personen auf einem Rechner»).
 
 ### 5. Spiel-Modus: selbst fahren gegen das Modell
 
