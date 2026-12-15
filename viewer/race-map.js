@@ -19,7 +19,7 @@ export function createRaceMap(element, track) {
     if (element.hidden) return;
     const drivers = game.players.filter(p => !p.waiting);
     const color = p => '#' + p.color.toString(16).padStart(6,'0');
-    const legend = drivers.map(p => [p.rank, p.id === game.player_id ? 'Du' : p.name,
+    const legend = drivers.map(p => [p.rank, p.id === game.player_id && !game.watch ? 'Du' : p.name,
       p.finish_time != null ? 'Ziel' : 'R' + Math.min(p.lap + 1, game.race_laps), color(p)]);
     const key = JSON.stringify(legend);
     if (key !== lastLegend) {

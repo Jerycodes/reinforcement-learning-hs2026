@@ -160,6 +160,7 @@ class Player:
     contact_until: float = 0.0
     lap_origin: float = 0.0
     step_start_s: float = 0.0
+    spectator: bool = False  # watch rooms: the host has no kart on the track
 
     def release(self):
         self.keyboard.release()
@@ -284,11 +285,13 @@ class Player:
 class RaceRoom:
     def __init__(
         self, laps=3, max_players=5, results_path=None, *, legacy=False, previous=False, mode="arcade",
-        ki_policy=None, rl_bots=False,
+        ki_policy=None, rl_bots=False, watch=False,
     ):
         if mode not in MODES:
             raise ValueError("Unbekannter Modus.")
         self.mode = mode
+        # Watch room: the host only spectates, one AI kart drives a single lap; R restarts it.
+        self.watch = watch
         self.ki_policy = ki_policy  # obs -> (steer, throttle), only used in mode "ki"
         self.rl_bots = rl_bots and mode == "arcade"  # host may add RL_LEVEL bots (server has an arcade policy)
         self.previous = previous
@@ -307,7 +310,7 @@ class RaceRoom:
         self.results = []
         self.results_path = Path(results_path) if results_path else ROOT / "runs/arcade/races.csv"
 
-    def join(self, bot=False, profile=None):
+    def join(self, bot=False, profile=None, spectator=False):
         if len(self.players) >= self.max_players:
             raise ValueError("Die Lobby ist voll (kein freier Startplatz).")
         if profile is not None:
@@ -364,10 +367,20 @@ class RaceRoom:
                 player.name = f"Bot {self.counter}"
         while any(p.name.casefold() == player.name.casefold() for p in self.players.values()):
             player.name += "_"
+        if spectator:
+            player.spectator = player.waiting = player.ready = True
         self.players[pid] = player
         if self.host_id is None:
             self.host_id = pid
         return player
+
+    def start_watch(self, bot_level):
+        """Watch room: put the AI kart on the grid and start its lap right away."""
+        bot = self.join(bot=True)
+        bot.level = bot_level
+        if self.mode == "arcade":
+            bot.name = "KI (PPO)" if bot_level == RL_LEVEL else f"Regelbot {bot_level}"
+        self.start(self.host_id)
 
     def leave(self, pid):
         player = self.players.pop(pid, None)
@@ -393,7 +406,7 @@ class RaceRoom:
         self.contacts.clear()
         self.departed.clear()
         self.results.clear()
-        order = list(self.players.values())
+        order = [p for p in self.players.values() if not p.spectator]
         random.shuffle(order)
         self.grid = []
         for index, player in enumerate(order):
@@ -411,7 +424,7 @@ class RaceRoom:
             env.total_progress = env.max_progress = env.s - env.track.length
             player.next_gate = 0
             player.racer.obs = env._observe()
-        self.phase, self.elapsed, self.countdown = "countdown", 0.0, 7.0
+        self.phase, self.elapsed, self.countdown = "countdown", 0.0, 4.0 if self.watch else 7.0
         self.race_id, self.saved = uuid.uuid4().hex[:12], False
         self.aborted = False
         return True
@@ -467,6 +480,9 @@ class RaceRoom:
         elif kind == "control":
             action = message.get("action")
             if action == "start_race":
+                self.start(pid)
+            elif action == "restart" and self.watch and pid == self.host_id:
+                self.phase = "finished"  # also mid-lap: start over without saving anything
                 self.start(pid)
             elif action == "abort_race":
                 if pid != self.host_id:
@@ -526,11 +542,11 @@ class RaceRoom:
         self.phase, self.countdown = "finished", 0.0
         active = [p for p in self.players.values() if not p.waiting]
         self.results = self.ranked([p.hud() for p in active] + self.departed)
-        if save:
+        if save and not self.watch:
             self.save_results()
         for player in self.players.values():
             player.release()
-            player.ready = player.bot
+            player.ready = player.bot or player.spectator
 
     @staticmethod
     def ranked(board):
@@ -549,13 +565,16 @@ class RaceRoom:
         return tuple(BOT_LEVELS) + ((RL_LEVEL,) if self.rl_bots else ())
 
     def message(self):
-        board = self.ranked([p.hud() for p in self.players.values()])
+        board = self.ranked([p.hud() for p in self.players.values() if not p.spectator])
+        follow = next((p["id"] for p in board if p["bot"]), None) if self.watch else None
         return {
             "type": "states",
             "states": [p.state() for p in self.players.values() if not p.waiting],
             "game": {
                 "arcade": True,
                 "race_mode": self.mode,
+                "watch": self.watch,
+                "follow": follow,
                 "aborted": self.aborted,
                 "track": KI_TRACK if self.mode == "ki" else "roggwil_arcade",
                 "max_players": self.max_players,

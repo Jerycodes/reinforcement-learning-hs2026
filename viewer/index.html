@@ -120,6 +120,8 @@ import {paddockKart} from './paddock-model.js';
 const club=document.documentElement.classList.contains('club');
 // KI-Rennen: trained phase1 policy on the original track with training physics.
 const kiRace=club&&document.documentElement.classList.contains('ki');
+// ?watch: no own kart, the AI drives one lap alone (opened from the presentation, chapter 6).
+const watchOnly=club&&new URLSearchParams(location.search).has('watch');
 let paddock;
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -473,6 +475,7 @@ function hud(k, st) {
   if (game?.arcade) {
     const own = game.players?.find(p => p.id === game.player_id);
     if (!own) return;
+    if (game.watch) { $('hud').innerHTML = `${own.name}　·　${kiRace ? 'Original' : 'Arcade'}　·　Runde ${Math.min(own.lap+1,game.race_laps)}/${game.race_laps}<br><strong>${Math.round(v)}</strong> km/h　 <small>${game.elapsed.toFixed(1)} s</small><br><small>R = neue Runde</small>`; return; }
     $('hud').innerHTML = `P${own.rank}/${game.grid.length}　·　Runde ${Math.min(own.lap+1,game.race_laps)}/${game.race_laps}<br><strong>${Math.round(v)}</strong> km/h　 <small>${game.elapsed.toFixed(1)} s</small>${kiRace ? '' : `<br>Boost <meter min="0" max="100" value="${own.energy}"></meter> ${Math.round(own.energy)} % ${st.boost?'⚡ Turbo':st.drifting?'↝ Drift':''}`}`;
     return;
   }
@@ -645,7 +648,8 @@ function connectLive() {
   ws.onopen = () => {
     if (new URLSearchParams(location.search).has('arcade')) {
       const room = new URLSearchParams(location.search).get('room');
-      send({type:room?'join':'create',room,profile:paddock.profile,mode:kiRace?'ki':'arcade'});
+      if (watchOnly) send({type:'create',watch:true,profile:{name:'Zuschauer',avatar:'Fuchs',car:'Club',tyre:'Standard'},mode:kiRace?'ki':'arcade'});
+      else send({type:room?'join':'create',room,profile:paddock.profile,mode:kiRace?'ki':'arcade'});
     }
     opened = true; retryUntil = 0; status('verbunden'); $('connect').textContent = 'trennen'; };
   ws.onclose = () => {
@@ -724,7 +728,7 @@ function handleLive(m) {
     $('trainingInfo').style.display = isTraining ? '' : 'none';
     if (isGame) {
       game = { driver: m.driver, policy: m.policy, arcade: !!m.arcade, player_id: m.player_id, host_id: m.host_id, invite_url: m.invite_url };
-      if (m.room) {
+      if (m.room && !m.watch) {
         const url = new URL(location.href);
         url.searchParams.set('room',m.room);
         history.replaceState(null,'',url);
@@ -756,7 +760,7 @@ function handleLive(m) {
     if (m.training) training = m.training;
     if (m.lidar) drawLidar(m.state, m.lidar);
   } else if (m.type === 'states') {
-    if (m.game) { game = { ...game, ...m.game }; renderGameLaps(); }
+    if (m.game) { game = { ...game, ...m.game }; if (game.watch && game.follow) game.player_id = game.follow; renderGameLaps(); }
     if (m.game?.arcade) {
       drawRaceMap?.(game, m.states);
       sound?.update(game,m.states);
@@ -834,6 +838,7 @@ requestAnimationFrame(pollGamepad);
 window.addEventListener('gamepadconnected', e => status(`Controller verbunden: ${e.gamepad.id}`));
 let escArmed = 0;
 window.addEventListener('keydown', e => {
+  if (watchOnly && (e.key === 'r' || e.key === 'R') && !e.repeat) { send({ type: 'control', action: 'restart' }); return; }
   if (mode !== 'game' || (club && !document.body.classList.contains('on-track'))) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
     if (!e.key.startsWith('Arrow')) return;   // typing in a field; arrow keys always drive
@@ -969,7 +974,12 @@ window.kartViewer = {
     paddock=createPaddock(connectLive,send,sound,kiRace);
     let skipOpening=false;
     try{skipOpening=sessionStorage.getItem('kart.skipOpening')==='1';sessionStorage.removeItem('kart.skipOpening');}catch{}
-    if(skipOpening){
+    if(watchOnly){
+      // Spectator: straight onto the track, sound starts with the first click or key.
+      const wake=()=>{sound.unlock();removeEventListener('pointerdown',wake);removeEventListener('keydown',wake);};
+      addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+      retryUntil=Date.now()+15000;connectLive();
+    } else if(skipOpening){
       // Mode switch reloads the page: no film, start the menu sound on the first interaction.
       const wake=()=>{sound.unlock();sound.menu();removeEventListener('pointerdown',wake);removeEventListener('keydown',wake);};
       addEventListener('pointerdown',wake);addEventListener('keydown',wake);

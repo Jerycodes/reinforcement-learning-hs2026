@@ -48,7 +48,7 @@ export function createPaddock(connect,send,sound,ki=false){
     by(id).hidden=!fromShow;
     by(id).onclick=()=>{
       window.close();   // works for the tab the presentation opened
-      setTimeout(()=>{location.href=new URL('show/#6',location.href).href;},250);
+      setTimeout(()=>{location.href=new URL('show/#11',location.href).href;},250);
     };
   }
   let toastTimer=0;
@@ -112,9 +112,33 @@ export function createPaddock(connect,send,sound,ki=false){
     } catch { notice('Der Browserspeicher ist nicht verfügbar.'); }
   };
   function signal(html){if(lastSignal!==html){by('startSignal').innerHTML=html;lastSignal=html;}}
+  // Watch room (?watch): only the AI drives, one lap; the podium shows its time and offers a new lap.
+  const watching=new URLSearchParams(location.search).has('watch');
+  if(watching){by('entry').hidden=true;notice('Verbinde mit dem Server …');}
+  function renderWatch(game){
+    const kart=game.players.find(p=>p.id===game.follow),finished=game.phase==='finished';
+    by('entry').hidden=by('clubLobby').hidden=true;by('podium').hidden=!finished;by('paddock').hidden=!finished;
+    document.body.classList.toggle('on-track',!finished);
+    if(phase!==game.phase){notice('');phase=game.phase;}
+    if(finished){
+      signal('');
+      by('podiumKicker').textContent=game.aborted?'RUNDE ABGEBROCHEN':`KI ZUSCHAUEN · ${ki?'ORIGINAL':'ARCADE'}`;
+      by('podium').querySelector('h1').textContent='Runde der KI';
+      by('saveLap').hidden=by('againReady').hidden=true;by('toShowPodium').hidden=false;
+      by('againStart').hidden=false;by('againStart').disabled=false;by('againStart').textContent='Nochmal (R) →';
+      by('againStart').onclick=()=>send({type:'control',action:'restart'});
+      by('flying').textContent=ki?'Trainingsphysik, Originalstrecke 640 m, Policy phase1_v2 · Zeit ab stehendem Start':
+        'Arcade-Physik, vergrösserte Strecke · Zeit ab stehendem Start';
+      const html=kart?`<li><b>1</b><span>${pilots[kart.avatar].icon} ${escape(kart.name)}</span><strong>${kart.finish_time==null?'DNF':time(kart.finish_time)}</strong></li>`:'';
+      if(html!==lastResults){by('results').innerHTML=html;lastResults=html;}
+    }else if(game.phase==='countdown'){
+      const n=Math.ceil(game.countdown);signal('<div class="lights">'+[3,2,1].map(i=>`<i class="${i>=n?'lit':''}"></i>`).join('')+'</div>');
+    }else signal(game.elapsed<1?'<div class="lights green"><i></i><i></i><i></i></div>LOS!':'');
+  }
   return {profile,notice,toast,closed(msg){by('joinGrid').disabled=false;by('paddock').hidden=false;notice(msg);if(state){by('clubLobby').hidden=true;by('podium').hidden=true;by('entry').hidden=false;state=null;phase='';signal('');}},
     render(game){
       state=game;
+      if(game.watch){renderWatch(game);return;}
       const me=game.players.find(p=>p.id===game.player_id);if(!me)return;
       const host=game.host_id===me.id,lobby=game.phase==='lobby'||(me.waiting&&game.phase!=='finished'),finished=game.phase==='finished';
       if(phase!==game.phase){showRecord(me);notice('');phase=game.phase;lastRank=0;passUntil=0;}

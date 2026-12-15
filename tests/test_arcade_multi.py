@@ -57,3 +57,21 @@ def test_contact_counts_once_per_incident():
     new = contact_faults(players, [(0, 1)], speeds, touching)[0]
     assert first[a.id] == 1 and again[a.id] == 0 and apart[a.id] == 0 and new[a.id] == 1
     assert contact_faults(players, [(0, 1)], speeds)[0][a.id] == 1  # without the set: every tick counts
+
+
+def test_watch_room_runs_one_ai_lap_without_a_spectator_kart():
+    room = RaceRoom(laps=1, watch=True)
+    host = room.join(profile={"name": "Zuschauer", "avatar": "Fuchs", "car": "Club", "tyre": "Standard"},
+                     spectator=True)
+    room.start_watch("Pro")
+    msg = room.message()
+    bot = msg["game"]["follow"]
+    assert [s["id"] for s in msg["states"]] == [bot] != host.id
+    assert [p["id"] for p in msg["game"]["players"]] == [bot]
+    for _ in range(3000):
+        if room.tick()["game"]["phase"] == "finished":
+            break
+    assert room.phase == "finished" and room.results[0]["finish_time"] is not None
+    assert not room.saved  # watch laps never go to races.csv
+    room.handle(host.id, {"type": "control", "action": "restart"})
+    assert room.phase == "countdown"

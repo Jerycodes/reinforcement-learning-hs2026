@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 from websockets.exceptions import ConnectionClosed
 
-from .race import KI_TRACK, RaceRoom
+from .race import KI_TRACK, RL_LEVEL, RaceRoom
 from .server import ROOT
 
 KI_OBS, KI_ACT = 30, 2  # phase1 lap policies (15 lidar rays, 6 lookaheads)
@@ -61,16 +61,23 @@ class RoomService:
                     raise ValueError("Unbekannter Modus.")
                 if mode == "ki" and self.ki_policy is None:
                     raise ValueError("KI-Rennen ist auf diesem Server nicht verfügbar (keine Policy geladen).")
+                watch = request.get("watch") is True
                 token = secrets.token_urlsafe(18)
                 room = self.rooms[token] = RaceRoom(
-                    self.laps, mode=mode, ki_policy=self.ki_policy, rl_bots=self.bot_policy is not None
+                    1 if watch else self.laps, mode=mode, ki_policy=self.ki_policy,
+                    rl_bots=self.bot_policy is not None, watch=watch,
                 )
             elif request.get("type") == "join":
                 token = request.get("room")
                 room = self.rooms.get(token) if isinstance(token, str) else None
             if room is None:
                 raise ValueError("Rennraum unbekannt oder bereits geschlossen.")
-            player = room.join(profile=request.get("profile"))
+            if room.watch and room.host_id is not None:
+                raise ValueError("Zuschau-Raum: hier fährt nur die KI.")
+            player = room.join(profile=request.get("profile"), spectator=room.watch)
+            if room.watch:
+                # Original: phase1 PPO at full throttle. Arcade: the trained arcade model, else the best rule bot.
+                room.start_watch("Pro" if room.mode == "ki" or self.bot_policy is None else RL_LEVEL)
             await ws.send(
                 json.dumps(
                     {
@@ -82,6 +89,7 @@ class RoomService:
                         "host_id": room.host_id,
                         "driver": player.name,
                         "race_mode": room.mode,
+                        "watch": room.watch,
                         "track": KI_TRACK if room.mode == "ki" else "roggwil_arcade",
                         "policy": "KI-Rennen (PPO)" if room.mode == "ki" else "Arcade",
                         "policies": [],
