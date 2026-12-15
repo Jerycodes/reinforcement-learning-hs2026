@@ -1,0 +1,54 @@
+run_name: arcade_v2_multi2
+init: runs/arcade_v2/best.zip
+seed: 1
+total_timesteps: 4000000
+torch_threads: 2
+env:
+  rooms: 5
+  learners: 2
+  opponents: 2
+  opponent_mix:
+    snapshot: 1.0
+  rule_levels:
+  - Club
+  - Sport
+  - Pro
+  window: 45.0
+  grid_share: 0.3
+  pack_speed_max: 12.0
+  opponent_slots: 3
+  reward_time: 0.2
+  reward_off_track: -20.0
+  reward_steer_change: 0.05
+  stuck_time: 5.0
+  reward_position: 1.0
+  reward_contact: -1.0
+  reward_contact_fault: -10.0
+  contact_per_incident: true
+ppo:
+  learning_rate: 5.0e-05
+  n_steps: 1024
+  batch_size: 512
+  n_epochs: 10
+  gamma: 0.993
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.001
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  hidden_sizes:
+  - 256
+  - 256
+  activation: tanh
+  log_std_init: -0.5
+snapshot_every: 250000
+snapshot_keep: 5
+checkpoint_every: 500000
+eval_every: 250000
+eval_levels:
+- Sport
+- Pro
+eval_opponents:
+- 2
+- 3
+- 4

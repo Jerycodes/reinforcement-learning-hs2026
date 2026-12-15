@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train a PPO agent with Stable-Baselines3 on KartLap-v0.
+"""Train a PPO agent with Stable-Baselines3 on KartLap-v0 (or KartArcade-v2 with ``env_id``).
 
     python train/train_sb3.py --config train/configs/phase1_ppo.yaml
     python train/train_sb3.py --config ... --total-timesteps 500000 --n-envs 4
@@ -12,6 +12,9 @@ Outputs go to runs/<run_name>/:
     best.zip                best model by standing-start lap time
     config.yaml             the config that was used
     eval.csv                lap-time evaluation history
+
+``env_id: KartArcade-v2`` in the config trains an arcade bot: the ``env:`` block is then an
+``ArcadeEnvConfig`` and the evaluation drives the arcade kart (Club/Standard) from a standing start.
 """
 from __future__ import annotations
 
@@ -34,9 +37,17 @@ from kart_rl.evaluation import evaluate_lap_time, load_reference_lap_times
 ACTIVATIONS = {"tanh": torch.nn.Tanh, "relu": torch.nn.ReLU}
 
 
-def make_env_fn(env_cfg: dict, seed: int, rank: int):
+ARCADE_ENV = "KartArcade-v2"
+
+
+def make_env_fn(env_cfg: dict, seed: int, rank: int, env_id: str = "KartLap-v0"):
     def _init():
-        env = KartLapEnv(LapEnvConfig.from_dict(env_cfg))
+        if env_id == ARCADE_ENV:
+            from kart_rl.envs.arcade_env import ArcadeEnv, ArcadeEnvConfig
+
+            env = ArcadeEnv(ArcadeEnvConfig.from_dict(env_cfg))
+        else:
+            env = KartLapEnv(LapEnvConfig.from_dict(env_cfg))
         env.reset(seed=seed + rank)
         return env
     return _init
@@ -45,9 +56,11 @@ def make_env_fn(env_cfg: dict, seed: int, rank: int):
 class LapTimeEval(BaseCallback):
     """Every ``every`` env steps: deterministic standing-start run, log lap time, keep best model."""
 
-    def __init__(self, env_cfg: dict, every: int, laps: int, run_dir: Path, verbose: int = 1, resume: bool = False):
+    def __init__(self, env_cfg: dict, every: int, laps: int, run_dir: Path, verbose: int = 1, resume: bool = False,
+                 env_id: str = "KartLap-v0"):
         super().__init__(verbose)
         self.env_cfg, self.every, self.laps, self.run_dir = env_cfg, every, laps, run_dir
+        self.env_id = env_id
         self.next_eval = every
         self.best = float("inf")
         self.csv_path = run_dir / "eval.csv"
@@ -82,8 +95,15 @@ class LapTimeEval(BaseCallback):
             a, _ = model.predict(o, deterministic=True)
             return a
 
-        res = evaluate_lap_time(policy, self.env_cfg, laps=self.laps)
+        if self.env_id == ARCADE_ENV:
+            from kart_rl.envs.arcade_env import evaluate_arcade_lap
+
+            res = evaluate_arcade_lap(policy, dict(self.env_cfg), laps=self.laps)
+        else:
+            res = evaluate_lap_time(policy, self.env_cfg, laps=self.laps)
         lap = res.best_lap if res.best_lap is not None else float("inf")
+        if self.env_id == ARCADE_ENV and (res.episode_done != "finish" or len(res.lap_times) < self.laps):
+            lap = float("inf")  # only a clean run over all laps can become best.zip (logged as empty)
         standing = res.standing_lap if res.standing_lap is not None else float("nan")
         self.logger.record("eval/best_flying_lap_s", lap if np.isfinite(lap) else float("nan"))
         self.logger.record("eval/standing_lap_s", standing)
@@ -285,9 +305,14 @@ def main():
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
 
     env_cfg = cfg.get("env", {})
+    env_id = cfg.get("env_id", "KartLap-v0")
+    if env_id not in ("KartLap-v0", ARCADE_ENV):
+        raise SystemExit(f"unknown env_id '{env_id}' (KartLap-v0 | {ARCADE_ENV})")
+    if env_id == ARCADE_ENV and args.stream:
+        raise SystemExit("--stream shows KartLap-v0 only; watch arcade bots with python -m kart_rl.game --arcade")
     n_envs = int(cfg["n_envs"])
     use_subproc = args.subproc if args.subproc is not None else n_envs > 1
-    fns = [make_env_fn(env_cfg, int(cfg["seed"]), i) for i in range(n_envs)]
+    fns = [make_env_fn(env_cfg, int(cfg["seed"]), i, env_id) for i in range(n_envs)]
     vec = SubprocVecEnv(fns) if use_subproc else DummyVecEnv(fns)
     vec = VecMonitor(vec)
     if cfg.get("normalize_reward", True):
@@ -331,10 +356,14 @@ def main():
                         tensorboard_log=str(run_dir / "tensorboard"), device="cpu", verbose=0)
     else:
         raise SystemExit(f"unknown algo '{algo}' (ppo | sac)")
+    if env_id == ARCADE_ENV:
+        from kart_rl.game.race import RULES
+
+        model.arcade_rules = RULES  # saved with the model; the arcade server checks it before loading
     print(model.policy)
 
     eval_cb = LapTimeEval(env_cfg, every=int(cfg["eval_every"]), laps=int(cfg.get("eval_laps", 2)), run_dir=run_dir,
-                          resume=bool(args.resume))
+                          resume=bool(args.resume), env_id=env_id)
     callbacks = [
         CheckpointCallback(save_freq=max(int(cfg["checkpoint_every"]) // n_envs, 1), save_path=str(run_dir / "checkpoints"),
                            name_prefix="step", save_vecnormalize=True),
@@ -347,8 +376,11 @@ def main():
         print(f"3D viewer: {open_viewer(args.http_port, args.stream_port, open_browser=not args.no_open)}")
     if cfg.get("curriculum"):
         callbacks.append(Curriculum(cfg["curriculum"]))
-    refs = load_reference_lap_times()
-    print("reference lap times:", {k: round(v, 1) for k, v in refs.items()})
+    if env_id == ARCADE_ENV:
+        print("reference: arcade rule bots (python -m scripts.benchmark_arcade), Pro about 43 s flying")
+    else:
+        refs = load_reference_lap_times()
+        print("reference lap times:", {k: round(v, 1) for k, v in refs.items()})
     t0 = time.time()
     interrupted = False
     # on --resume continue up to the configured total (or --more additional steps)

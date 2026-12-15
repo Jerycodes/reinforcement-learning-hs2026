@@ -376,3 +376,107 @@ def test_stability_aid_stops_keyboard_spins():
 
     assert worst_slip(TrainingKart()) > 45  # the policy's kart spins with held keys
     assert worst_slip(TrainingKart(arcade_input=True)) < 25
+
+
+def test_arcade_env_config_opponent_slots_and_flying_start():
+    import gymnasium as gym
+    from gymnasium.utils.env_checker import check_env
+
+    from kart_rl.envs.arcade_env import ArcadeEnv, observation
+    from kart_rl.game.race import rule_action
+
+    env = gym.make("KartArcade-v2").unwrapped
+    check_env(env, skip_render_check=True)
+    assert env.observation_space.shape == (50,)
+    with pytest.raises(KeyError):
+        ArcadeEnv({"no_such_key": 1})
+
+    # opponent slots: nearest rival within range, empty slots are zero
+    room = RaceRoom()
+    a, b = room.join(), room.join(bot=True)
+    for player, s in ((a, 100.0), (b, 110.0)):
+        x, y, yaw = player.racer.env.track.start_pose(s, 0.0)
+        player.racer.env.kart.reset(x, y, yaw, 5.0)
+        env_ = player.racer.env
+        env_.s, env_.lateral, env_.idx = env_.track.localize(x, y)
+    obs = observation(a, room.players.values(), 3)
+    slots = obs[38:].reshape(3, 4)
+    assert slots[0, 3] == 1 and slots[0, 0] == pytest.approx(10 / 30, abs=0.02)
+    assert not slots[1:].any()
+
+    # flying start: laps count from the line, barrier contact ends the episode
+    env = ArcadeEnv({"random_start": True, "off_track_mode": "terminate", "reward_off_track": -20, "laps": 1,
+                     "max_time": 150})
+    env.reset(seed=1)
+    assert env.player.next_gate == 0 and env.player.racer.env.total_progress == 0
+    done = False
+    while not done:
+        _, _, term, trunc, info = env.step(rule_action(env.player))
+        done = term or trunc
+    assert info["episode_done"] == "finish" and 40 < info["lap_times"][0] < 70
+    env.reset(seed=2)
+    done = False
+    while not done:
+        _, reward, term, trunc, info = env.step(np.array([1, 1, -1, -1], dtype=np.float32))
+        done = term or trunc
+    assert info["episode_done"] == "off_track" and reward < -15
+
+
+def test_arcade_policy_with_opponent_slots_loads_and_drives(tmp_path):
+    from stable_baselines3 import PPO
+
+    from kart_rl.envs.arcade_env import ArcadeEnv, load_arcade_policy
+    from kart_rl.game.race import RULES
+
+    model = PPO("MlpPolicy", ArcadeEnv(), n_steps=64, batch_size=64, device="cpu")
+    model.arcade_rules = RULES
+    model.save(tmp_path / "bot.zip")
+    policy = load_arcade_policy(tmp_path / "bot.zip")
+    room = RaceRoom(results_path=tmp_path / "results.csv")
+    host = room.join()
+    room.join(bot=True)
+    host.ready = True
+    assert room.start(host.id)
+    room.countdown = 0
+    for _ in range(3):
+        room.tick(policy)
+    assert room.phase == "racing"
+
+
+def test_gate_counts_on_tight_inside_line_but_not_distant_jumps():
+    # Measured with a trained bot: 27 m/s on the inside through gate 3 moves the centreline position 2.7 m per tick.
+    room = RaceRoom()
+    player = room.join()
+    env = player.racer.env
+    gate = 3 * env.track.length / 4
+    for travel, counted in ((2.74, True), (25.0, False)):
+        player.next_gate = 3
+        player.step_start_s = gate - 1.3
+        env.s = player.step_start_s + travel
+        player.score(3, 0.0)
+        assert (player.next_gate == 4) is counted
+
+
+def test_rl_bot_level_only_with_arcade_policy(tmp_path):
+    room = RaceRoom(results_path=tmp_path / "races.csv")
+    host = room.join()
+    assert "RL" not in room.message()["game"]["bot_levels"]
+    assert room.handle(host.id, {"type": "bot", "add": True, "level": "RL"}) == "Unbekannte Bot-Stufe."
+
+    room = RaceRoom(results_path=tmp_path / "races.csv", rl_bots=True)
+    host = room.join()
+    assert room.message()["game"]["bot_levels"] == ["Club", "Sport", "Pro", "RL"]
+    room.handle(host.id, {"type": "bot", "add": True, "level": "RL"})
+    room.handle(host.id, {"type": "bot", "add": True, "level": "Pro"})
+    rl_bot, rule_bot = (p for p in room.players.values() if p.bot)
+    called = []
+    policy = lambda player, field: called.append(player.id) or np.zeros(4)  # noqa: E731
+    host.ready = True
+    assert room.start(host.id)
+    room.countdown = 0
+    for _ in range(5):
+        room.tick(policy)
+    # only the RL bot asks the policy, the Pro bot keeps its rule driver
+    assert called and set(called) == {rl_bot.id}
+    assert rule_bot.id not in called
+    assert not RaceRoom(mode="ki", ki_policy=lambda obs: np.zeros(2), rl_bots=True).rl_bots

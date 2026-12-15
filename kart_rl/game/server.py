@@ -244,7 +244,8 @@ def main():
     ap.add_argument("--http", type=int, default=8000, help="static http port for the viewer (0 = off)")
     ap.add_argument("--countdown", type=float, default=3.0, help="seconds on the grid before the start")
     ap.add_argument("--open", action="store_true", help="open the viewer in the browser")
-    ap.add_argument("--arcade-policy", help="Lokaler, mit train.train_arcade trainierter PPO-Checkpoint")
+    ap.add_argument("--arcade-policy", default="runs/arcade_v2/best.zip",
+                    help="arcade PPO model for the lobby bot level 'RL' ('' = rule bots only)")
     ap.add_argument("--arcade", action="store_true", help="agile multiplayer arcade mode (separate physics)")
     ap.add_argument("--lan", action="store_true", help="with --arcade: allow players on the local network")
     ap.add_argument(

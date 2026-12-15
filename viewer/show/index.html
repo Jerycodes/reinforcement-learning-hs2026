@@ -72,7 +72,21 @@
   .bar small { display:block; color:var(--muted); font-size:13px; }
   .note { color:var(--muted); font-size:15px; }
   .note a { color:var(--lime); }
-  /* chapter 5 */
+  /* chapter 5: arcade bots */
+  .curve.grow { flex:1.15; height:auto; min-height:200px; }
+  .panel { border:1px solid var(--line); border-radius:22px; background:var(--card); padding:12px 16px; display:flex; flex-direction:column; gap:6px; min-height:0; }
+  .panel h3 { margin:0; font:800 13px Roboto,sans-serif; letter-spacing:.16em; color:var(--lime); }
+  .panel h3 em { font-style:normal; color:var(--muted); font-weight:600; letter-spacing:0; margin-left:6px; }
+  .panel svg { flex:1; min-height:90px; width:100%; }
+  .panel text { fill:var(--muted); font:12px Roboto,sans-serif; }
+  .panel .note { margin:0; font-size:14px; }
+  .cmp { width:100%; border-collapse:collapse; font-size:16px; }
+  .cmp th { color:var(--muted); font-weight:600; font-size:13px; text-align:right; padding:4px 6px; border-bottom:1px solid var(--line); }
+  .cmp th:first-child, .cmp td:first-child { text-align:left; }
+  .cmp td { padding:6px; text-align:right; font-family:ui-monospace,Menlo,monospace; border-bottom:1px solid #20363c; }
+  .cmp td:first-child { font-family:Roboto,sans-serif; color:var(--muted); }
+  .cmp .better { color:var(--c3); } .cmp .worse { color:var(--c0); }
+  /* chapter 6 */
   .cta { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; height:100%; border:1px solid var(--line);
     border-radius:22px; background:repeating-linear-gradient(-38deg,transparent 0 27px,#ffffff09 28px 29px),linear-gradient(145deg,#245454,#263644 75%); text-align:center; padding:4vh 4vw; }
   .cta a { background:var(--lime); color:#1b2723; text-decoration:none; font:italic 900 clamp(26px,3vw,44px) "Arial Black",Roboto,sans-serif;
@@ -180,9 +194,30 @@
     </div>
   </section>
 
+  <section data-title="Arcade-Bots">
+    <div class="text">
+      <p class="kicker">KAPITEL 5 · 2 MIN</p>
+      <h1>Gegner für das Arcade-Rennen</h1>
+      <ul class="points">
+        <li>Stufe 1, solo: gleiches Rezept<small id="arcSolo">PPO, fliegende Starts, Bandenkontakt beendet die Episode</small></li>
+        <li>Stufe 2, Multi-Agent<small id="arcMulti">5 Räume mit je 2 lernenden Karts, gemeinsame Policy, Gegner im selben Raum</small></li>
+        <li>Belohnung im Rennen<small>gewonnene Plätze zählen, Kontakte kosten, Auffahren von hinten kostet zusätzlich</small></li>
+        <li>Versuch 1 ist gescheitert<small id="arcFail"></small></li>
+      </ul>
+      <p class="note">Strecke und Physik weichen von Phase 1 ab: Die Zeiten sind nicht mit den Kapiteln 1 bis 4 vergleichbar.</p>
+    </div>
+    <div class="stage">
+      <div class="curve grow"><svg id="arcCurve" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div>
+      <div class="split2">
+        <div class="panel"><h3>STUFE 2 · VERSUCH 1<em id="arcV1Sub"></em></h3><svg id="arcV1" viewBox="0 0 420 170" preserveAspectRatio="none"></svg><p class="note" id="arcV1Note"></p></div>
+        <div class="panel"><h3>STUFE 2 · VERSUCH 2<em id="arcV2Sub"></em></h3><table class="cmp" id="arcV2"></table><p class="note" id="arcV2Note"></p></div>
+      </div>
+    </div>
+  </section>
+
   <section data-title="Mensch gegen KI">
     <div class="text">
-      <p class="kicker">KAPITEL 5 · 3 MIN</p>
+      <p class="kicker">KAPITEL 6 · 3 MIN</p>
       <h1>Wer ist schneller?</h1>
       <ul class="points">
         <li>Gleiches Kart wie die KI<small>Trainingsphysik, Stabilitätshilfe gegen Dreher, kein Drift, kein Boost</small></li>
@@ -201,7 +236,7 @@
   </section>
 </main>
 <div id="fallback" hidden><img alt="Notfall-GIF: beste Runde der KI"></div>
-<footer>← → oder Leertaste: Kapitel · 1 bis 5: direkt · F: Vollbild · G: Notfall-GIF</footer>
+<footer>← → oder Leertaste: Kapitel · 1 bis 6: direkt · F: Vollbild · G: Notfall-GIF</footer>
 <script type="module">
 const $ = id => document.getElementById(id);
 const sections = [...document.querySelectorAll('section')];
@@ -209,7 +244,7 @@ const COLORS = ['#ff5a36', '#3fd0ff', '#ffb000', '#7cff6b'];   // = viewer COLOR
 const query = new URLSearchParams(location.search);
 const fmtTime = s => s == null ? '–' : `${s.toFixed(2)} s`;
 const fmtSteps = n => n >= 1e6 ? `${+(n / 1e6).toFixed(1)} Mio` : `${Math.round(n / 1e3)}k`;
-let current = -1, summary = null, evalData = null, progress = [];
+let current = -1, summary = null, evalData = null, arcade = null, progress = [];
 
 // ---------------------------------------------------------------- navigation
 $('nav').innerHTML = sections.map((s, i) => `<button data-i="${i}" title="${s.dataset.title}"><b>${i + 1}</b><span>${s.dataset.title}</span></button>`).join('');
@@ -235,7 +270,7 @@ function go(i) {
 addEventListener('keydown', e => {
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(current + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(current - 1); }
-  else if (/^[1-5]$/.test(e.key)) go(+e.key - 1);
+  else if (/^[1-6]$/.test(e.key)) go(+e.key - 1);
   else if (e.key === 'g' || e.key === 'G') {
     // Emergency view if a WebGL viewer hangs: GIF of the best lap (scripts/build_show.py --gif).
     const box = $('fallback'), img = box.querySelector('img');
@@ -258,7 +293,7 @@ setInterval(() => {
   $('clock').style.color = s > 600 ? '#ff5a36' : s > 540 ? '#ffb000' : '';
 }, 500);
 
-// ---------------------------------------------------------------- chapter 5 link
+// ---------------------------------------------------------------- chapter 6 link
 const wsPort = query.get('ws') || '8765';
 // Training mode = experiment dashboard, its own server (python -m kart_rl.dashboard, default port 8080).
 $('dashLink').href = `${location.protocol}//${location.hostname}:${encodeURIComponent(query.get('dash') || '8080')}/`;
@@ -269,6 +304,7 @@ $('raceHint').innerHTML = `Server läuft mit <code>scripts/praesentation.sh</cod
 async function json(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); }
 try { summary = await json('data/summary.json'); } catch { summary = null; }
 try { evalData = await json('data/eval.json'); } catch { evalData = null; }
+try { arcade = await json('data/arcade.json'); } catch { arcade = null; }
 
 if (summary) {
   const best = summary.best?.best_flying;
@@ -281,6 +317,7 @@ if (summary) {
   for (const id of ['progressPoints', 'bars']) $(id).innerHTML = '<p class="missing">Daten fehlen: python scripts/build_show.py ausführen.</p>';
 }
 buildProgress();
+buildArcade();
 go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
 addEventListener('hashchange', () => go((parseInt(location.hash.slice(1)) || 1) - 1));
 
@@ -352,6 +389,117 @@ function buildBars() {
     + '<p class="note">Balken beginnen bei 40 s.</p>';
   const ki = summary.best?.best_flying, opt = ref['Modell-Optimum (Schätzung)'], line = ref['Ideallinien-Fahrer'];
   if (ki && opt) $('gapNote').textContent = `${(ki - opt).toFixed(1)} s über dem Optimum, ${line ? (line - ki).toFixed(1) + ' s schneller als die Ideallinie' : ''}`;
+}
+
+// ---------------------------------------------------------------- chapter 5: arcade bots
+// Everything comes from data/arcade.json (scripts/build_show.py); a value missing there stays empty.
+// function declarations (hoisted): buildArcade() runs above, before this point is reached
+function f1(v) { return v == null ? '' : v.toFixed(1); }
+function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
+function sum(a) { return a.reduce((x, y) => x + y, 0); }
+function buildArcade() {
+  if (!arcade) {
+    for (const id of ['arcV1Note', 'arcV2Note']) $(id).innerHTML = '<span class="missing">Daten fehlen: python scripts/build_show.py --arcade-only</span>';
+    return;
+  }
+  const tr = arcade.track || {}, solo = arcade.solo, bots = arcade.rule_bots || {};
+  const soloRows = solo?.rows || [];
+  const last = soloRows.at(-1), bestSolo = Math.min(...soloRows.map(r => r.flying).filter(v => v != null));
+  const parts = ['PPO, fliegende Starts, Bandenkontakt beendet die Episode'];
+  if (tr.length_m) parts.push(`${tr.name}, ${tr.length_m.toFixed(1)} m, ${tr.hz} Hz`);
+  if (last) parts.push(`${fmtSteps(last.steps)} Schritte in ${Math.round(last.wall_s / 3600)} h`);
+  $('arcSolo').textContent = parts.join(' · ');
+  const m1 = arcade.multi1, m2 = arcade.multi2;
+  if (m1 || m2) {
+    const m = m2 || m1;
+    $('arcMulti').textContent = `${m.rooms} Räume mit je ${m.learners} lernenden Karts, gemeinsame Policy, Gegner im selben Raum, ${m.window}-s-Szenarien aus dem Grid oder einem dichten Pulk`;
+  }
+  drawArcadeCurve(soloRows, bots, bestSolo);
+  drawAttempt1(m1);
+  buildAttempt2(m2);
+}
+
+function drawArcadeCurve(rows, bots, bestSolo) {
+  const W = 900, H = 280, L = 60, R = 20, T = 34, B = 40;
+  const lvl = Object.entries(bots).filter(([, b]) => b.best_flying != null);
+  const times = rows.map(r => r.flying ?? r.standing).filter(v => v != null);
+  if (!rows.length) { $('arcCurve').innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Keine Daten aus runs/arcade_v2</text>`; return; }
+  const lo = Math.floor(Math.min(...times, ...lvl.map(([, b]) => b.best_flying)) - 2);
+  const hi = Math.ceil(Math.max(...lvl.map(([, b]) => b.best_flying), lo + 10) + 3);
+  const maxSteps = Math.max(...rows.map(r => r.steps)), minSteps = Math.min(...rows.map(r => r.steps));
+  const e0 = Math.log10(minSteps), lx = v => L + (Math.log10(Math.max(v, minSteps)) - e0) / (Math.log10(maxSteps) - e0) * (W - L - R);
+  const ly = v => T + (hi - Math.min(v, hi)) / (hi - lo) * (H - T - B);
+  let out = `<text x="${L}" y="16" style="fill:#d6ff59;font-weight:800;letter-spacing:.16em">STUFE 1 · SOLO</text>`
+    + `<text x="${L + 140}" y="16">Punkte: fliegende Runde je Auswertung · Linie: bisher beste (runs/${arcade.solo.run})</text>`;
+  for (let t = Math.ceil(lo / 5) * 5; t <= hi; t += 5) out += `<line x1="${L}" x2="${W - R}" y1="${ly(t)}" y2="${ly(t)}" stroke="#2a4248"/><text x="${L - 8}" y="${ly(t) + 4}" text-anchor="end">${t} s</text>`;
+  for (const s of [3e5, 1e6, 3e6, 1e7, 3e7].filter(s => s >= minSteps && s <= maxSteps * 1.01)) out += `<text x="${lx(s)}" y="${H - 14}" text-anchor="middle">${fmtSteps(s)}</text>`;
+  out += `<text x="${W - R}" y="${H - 1}" text-anchor="end">Trainingsschritte (log)</text>`;
+  const botColor = { Club: '#8b93a3', Sport: '#3fd0ff', Pro: '#ffb000' };
+  for (const [name, b] of lvl) out += `<line x1="${L}" x2="${W - R}" y1="${ly(b.best_flying)}" y2="${ly(b.best_flying)}" stroke="${botColor[name] || '#8b93a3'}" stroke-dasharray="6 6" opacity=".8"/><text x="${W - R - 4}" y="${ly(b.best_flying) - 6}" text-anchor="end" style="fill:${botColor[name] || '#8b93a3'}">Regelbot ${name} ${b.best_flying.toFixed(1)} s</text>`;
+  // single evaluations are noisy (one slow lap = spike): dots for the raw values, line for the running best
+  for (const r of rows.filter(r => (r.flying ?? r.standing) != null && (r.flying ?? r.standing) <= hi)) out += `<circle cx="${lx(r.steps).toFixed(1)}" cy="${ly(r.flying ?? r.standing).toFixed(1)}" r="2.5" fill="#d6ff59" opacity=".35"/>`;
+  let run = Infinity; const env = [];   // running best = what best.zip keeps
+  for (const r of rows) { const v = r.flying ?? r.standing; if (v != null && v < run) run = v; if (run < Infinity) env.push(`${lx(r.steps).toFixed(1)},${ly(run).toFixed(1)}`); }
+  out += `<polyline points="${env.join(' ')}" fill="none" stroke="#d6ff59" stroke-width="3"/>`;
+  for (const r of rows.filter(r => (r.flying ?? r.standing) == null)) out += `<circle cx="${lx(r.steps)}" cy="${T + 4}" r="3.5" fill="#ff5a36" opacity=".8"/>`;
+  out += `<text x="${L + 6}" y="${T + 22}" style="fill:#ff5a36">● Abflug (keine Runde)</text>`;
+  if (isFinite(bestSolo)) {
+    const r = rows.find(r => r.flying === bestSolo);
+    out += `<circle cx="${lx(r.steps)}" cy="${ly(bestSolo)}" r="8" fill="#d6ff59" stroke="#0b161b" stroke-width="3"/><text x="${lx(r.steps) - 12}" y="${ly(bestSolo) + 22}" text-anchor="end" style="fill:#f8f4e3;font-weight:700;font-size:15px">RL-Bot ${bestSolo.toFixed(1)} s</text>`;
+  }
+  $('arcCurve').innerHTML = out;
+}
+
+function drawAttempt1(m) {
+  if (!m) { $('arcV1Note').textContent = ''; return; }
+  const rows = m.rows.filter(r => r.finish_time != null);
+  $('arcV1Sub').textContent = `${fmtSteps(m.total_timesteps)} Schritte, Gegner: Regelbots und Kopien`;
+  const W = 420, H = 170, L = 44, R = 30, T = 10, B = 22;
+  const maxS = Math.max(...m.rows.map(r => r.steps), 1);
+  const ts = rows.map(r => r.finish_time), lo = Math.floor(Math.min(...ts)), hi = Math.ceil(Math.max(...ts));
+  const maxF = Math.max(...m.rows.map(r => r.faults), 1);
+  const lx = v => L + v / maxS * (W - L - R), ly = v => T + (hi - v) / Math.max(hi - lo, 1) * (H - T - B);
+  const bw = Math.max(2, (W - L - R) / m.rows.length * .6);
+  let out = '';
+  for (let t = lo; t <= hi; t++) out += `<line x1="${L}" x2="${W - R}" y1="${ly(t)}" y2="${ly(t)}" stroke="#2a4248"/><text x="${L - 6}" y="${ly(t) + 4}" text-anchor="end">${t} s</text>`;
+  for (const r of m.rows) if (r.faults) { const h = r.faults / maxF * (H - T - B) * .5; out += `<rect x="${lx(r.steps) - bw / 2}" y="${H - B - h}" width="${bw}" height="${h}" fill="#ff5a36" opacity=".75"/>`; }
+  out += `<polyline points="${rows.map(r => `${lx(r.steps).toFixed(1)},${ly(r.finish_time).toFixed(1)}`).join(' ')}" fill="none" stroke="#d6ff59" stroke-width="2.5"/>`;
+  out += `<text x="${L}" y="${H - 4}">0</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${fmtSteps(maxS)}</text>`;
+  out += `<text x="${L + 6}" y="${T + 12}" style="fill:#d6ff59">▬ Rennzeit gegen ${m.rows[0].level}</text><text x="${L + 6}" y="${T + 28}" style="fill:#ff5a36">▮ Auffahren von hinten</text>`;
+  $('arcV1').innerHTML = out;
+  const a = m.rows[0], z = m.rows.at(-1);
+  const txt = `Rennzeit ${f1(a.finish_time)} → ${f1(z.finish_time)} s, Auffahren ${a.faults} → ${z.faults}, Solo-Runde ${f1(a.solo_flying)} → ${f1(z.solo_flying)} s. `
+    + `Stufe 1 gewann schon jedes Rennen: die Regelbots waren zu schwach, der Platzbonus brachte nichts mehr.`;
+  $('arcV1Note').textContent = txt;
+  $('arcFail').textContent = `langsamer (${f1(a.finish_time)} → ${f1(z.finish_time)} s Rennzeit) und nicht sauberer: Lernerfahrung, Gegner zu schwach`;
+}
+
+function buildAttempt2(m) {
+  if (!m) { $('arcV2').innerHTML = ''; return; }
+  const by = new Map();
+  for (const r of m.rows) by.set(r.steps, [...(by.get(r.steps) || []), r]);
+  const steps = [...by.keys()].sort((a, b) => a - b);
+  const s0 = steps[0], sN = steps.at(-1);
+  $('arcV2Sub').textContent = `nur Kopien als Gegner, Rammstrafe ${m.reward_contact_fault}, Lernrate ${m.learning_rate}`;
+  const stat = rs => {
+    const fin = rs.filter(r => r.finish_time != null);
+    return { n: rs.length, wins: rs.filter(r => r.place === 1).length, time: mean(fin.map(r => r.finish_time)),
+             contacts: sum(rs.map(r => r.contacts)), faults: sum(rs.map(r => r.faults)), solo: rs[0]?.solo_flying };
+  };
+  const a = stat(by.get(s0)), z = stat(by.get(sN));
+  const cls = (x, y, lowerIsBetter = true) => x == null || y == null || x === y ? '' : ((y < x) === lowerIsBetter ? 'better' : 'worse');
+  const row = (label, x, y, fmt, lower = true) => `<tr><td>${label}</td><td>${fmt(x)}</td><td class="${cls(x, y, lower)}">${fmt(y)}</td></tr>`;
+  const n = v => v == null ? '' : String(v), t = v => v == null ? '' : `${v.toFixed(2)} s`;
+  $('arcV2').innerHTML = `<tr><th></th><th>Schritt 0<br>(= Stufe 1)</th><th>nach ${fmtSteps(sN)}<br>Schritten</th></tr>`
+    + row('Siege', a.wins, z.wins, v => `${v} / ${a.n}`, false)
+    + row('Ø Rennzeit', a.time, z.time, t)
+    + row('Kontakte', a.contacts, z.contacts, n)
+    + row('Auffahren von hinten', a.faults, z.faults, n)
+    + row('Solo-Runde fliegend', a.solo, z.solo, t);
+  const levels = [...new Set(by.get(s0).map(r => r.level))].join(' und ');
+  const opp = [...new Set(by.get(s0).map(r => r.opponents))].join(', ');
+  $('arcV2Note').textContent = `${a.n} Rennen pro Auswertung gegen Regelbots ${levels} mit ${opp} Gegnern. `
+    + (m.total_timesteps && sN < m.total_timesteps ? `Stand der Daten: ${fmtSteps(sN)} von ${fmtSteps(m.total_timesteps)} Schritten.` : '');
 }
 </script>
 </body>

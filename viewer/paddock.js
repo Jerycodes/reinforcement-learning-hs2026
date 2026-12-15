@@ -23,7 +23,7 @@ return `<main id="paddock">
 <section id="clubLobby" hidden><p class="kicker">PRIVATER RENNRAUM</p><h1>Fahrerlager</h1><p id="modeBadge"></p><p id="seats"></p><div id="cards"></div>
 <div class="actions"><button id="copyLink">Einladungslink kopieren</button><label id="difficulty">Bot-Stufe <select id="botLevel"><option>Club</option><option selected>Sport</option><option>Pro</option></select></label><button id="plusBot">+ Bot</button><button id="minusBot">− Bot</button></div>
 <div class="actions"><button id="toShow" hidden>← Zur Präsentation</button><button id="clubReady">Bereit</button><button id="greenFlag" class="primary">Rennen starten →</button></div>
-<p class="keys" id="lobbyKeys">WASD / Pfeile fahren · Shift driften · Leertaste boosten · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen</p></section>
+<p class="keys" id="lobbyKeys">WASD / Pfeile oder Controller fahren · Shift/R1 driften · Leertaste/✕ boosten · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen</p></section>
 <section id="podium" hidden><p class="kicker" id="podiumKicker">ZIEL / ROGGWIL</p><h1>Rennergebnis</h1><ol id="results"></ol><p id="flying"></p><button id="saveLap">Als persönliche Bestzeit merken</button><div class="actions"><button id="toShowPodium" hidden>← Zur Präsentation</button><button id="againReady">Bereit zur Revanche</button><button id="againStart" class="primary">Neues Rennen →</button></div></section>
 <p id="personalRecord"></p><p id="raceNotice" role="status"></p></main><div id="startSignal" aria-live="polite"></div><div id="trackToast" role="status" hidden></div>`;
 }
@@ -48,7 +48,7 @@ export function createPaddock(connect,send,sound,ki=false){
     by(id).hidden=!fromShow;
     by(id).onclick=()=>{
       window.close();   // works for the tab the presentation opened
-      setTimeout(()=>{location.href=new URL('show/#5',location.href).href;},250);
+      setTimeout(()=>{location.href=new URL('show/#6',location.href).href;},250);
     };
   }
   let toastTimer=0;
@@ -57,7 +57,7 @@ export function createPaddock(connect,send,sound,ki=false){
   if(ki){
     by('plusBot').textContent='+ KI';by('minusBot').textContent='− KI';by('botLevel').value='Pro';
     by('difficulty').firstChild.textContent='KI-Stufe ';
-    by('lobbyKeys').textContent='WASD / Pfeile fahren · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen · kein Drift, kein Boost';
+    by('lobbyKeys').textContent='WASD / Pfeile oder Controller fahren · R zurücksetzen (+3 s) · Esc 2× Rennen abbrechen · kein Drift, kein Boost';
     by('modeBadge').innerHTML='<b>KI-Rennen</b> · Gegner: trainierte RL-Policy (PPO, phase1_v2) · Originalstrecke 640 m · Trainingsphysik';
   } else by('modeBadge').innerHTML='<b>Arcade</b> · Regelbots · vergrösserte Strecke';
   const profile={name:'',avatar:'Fuchs',car:'Club',tyre:'Standard'};
@@ -125,7 +125,9 @@ export function createPaddock(connect,send,sound,ki=false){
         signal('');
         const seats=game.max_players||5;
         by('seats').textContent=me.waiting?'Du fährst ab dem nächsten Start mit.':`${game.players.length} / ${seats} Startplätze · ${game.race_laps} Runden`;
-        const cards=game.players.map(p=>`<div class="seat"><span class="face">${pilots[p.avatar].icon}</span><div><b>${escape(p.name)}</b><small>${p.bot&&ki?'RL-Policy · PPO':p.avatar+' · '+p.car+' / '+p.tyre}</small></div><em>${p.bot?(ki?'KI ':'Bot ')+p.level+' · ':p.id===game.host_id?'Host · ':''}${p.ready?'Bereit':'Wartet'}</em></div>`).join('')+'<div class="seat free">Freier Startplatz</div>'.repeat(Math.max(0,seats-game.players.length));
+        const cards=game.players.map(p=>`<div class="seat"><span class="face">${pilots[p.avatar].icon}</span><div><b>${escape(p.name)}</b><small>${p.bot&&(ki||p.level==='RL')?'RL-Policy · PPO':p.avatar+' · '+p.car+' / '+p.tyre}</small></div><em>${p.bot?(ki?'KI ':'Bot ')+p.level+' · ':p.id===game.host_id?'Host · ':''}${p.ready?'Bereit':'Wartet'}</em></div>`).join('')+'<div class="seat free">Freier Startplatz</div>'.repeat(Math.max(0,seats-game.players.length));
+        const sel=by('botLevel');   // the server offers level RL only when it loaded an arcade model
+        if(!ki&&game.bot_levels?.includes('RL')&&![...sel.options].some(o=>o.value==='RL')) sel.add(new Option('RL-Bot (PPO)','RL'));
         if(cards!==lastCards){by('cards').innerHTML=cards;lastCards=cards;}
         for(const id of ['greenFlag','againStart','plusBot','minusBot','difficulty','copyLink']) by(id).hidden=!host;
         by('plusBot').disabled=game.players.length>=seats;by('minusBot').disabled=!game.players.some(p=>p.bot);

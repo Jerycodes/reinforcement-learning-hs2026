@@ -22,6 +22,8 @@ KI_DT = 0.05  # training step of phase1 policies (20 Hz)
 KI_TRACK = "race_inn_roggwil"
 KI_KEYBOARD = (2.2, 8.0, 18)  # steer build-up, steer return, throttle rate for human players
 BOT_LEVELS = {"Club": 0.76, "Sport": 0.90, "Pro": 1.0}
+RL_LEVEL = "RL"  # bot level driven by the trained arcade PPO model (server --arcade-policy), not by rules
+GATE_REACH = 10.0  # [m] most centreline travel per tick that still counts as crossing a lap gate
 
 AVATARS = ("Fuchs", "Panda", "Luchs", "Drache")
 
@@ -217,7 +219,10 @@ class Player:
             gate_s = self.next_gate % 4 * length / 4
             travel = (env.s - self.step_start_s) % length
             # Only the forward crossing in this physical tick can open the next gate.
-            crossed = 0 < (gate_s - self.step_start_s) % length <= travel < 2.5
+            # On a tight inside line the centreline position runs far ahead of the kart (measured: 2.7 m
+            # per tick at 27 m/s through gate 3), so allow GATE_REACH. Backward moves wrap to ~length and
+            # jumps to a distant part of the track stay excluded; the lap also needs the net distance below.
+            crossed = 0 < (gate_s - self.step_start_s) % length <= travel < GATE_REACH
             line_progress = progress - env.s
             completed = crossed and self.next_gate == 4 and line_progress - self.lap_origin >= length - 0.1
             if crossed:
@@ -279,12 +284,13 @@ class Player:
 class RaceRoom:
     def __init__(
         self, laps=3, max_players=5, results_path=None, *, legacy=False, previous=False, mode="arcade",
-        ki_policy=None,
+        ki_policy=None, rl_bots=False,
     ):
         if mode not in MODES:
             raise ValueError("Unbekannter Modus.")
         self.mode = mode
         self.ki_policy = ki_policy  # obs -> (steer, throttle), only used in mode "ki"
+        self.rl_bots = rl_bots and mode == "arcade"  # host may add RL_LEVEL bots (server has an arcade policy)
         self.previous = previous
         self.legacy = legacy
         self.laps, self.max_players = laps, (min(max_players, 3) if mode == "ki" else max_players)
@@ -416,7 +422,9 @@ class RaceRoom:
         player = self.players[pid]
         kind = message.get("type")
         if kind == "keys":
-            player.keyboard.set_keys({key: message.get(key) is True for key in player.keyboard.keys})
+            keys = {key: message.get(key) is True for key in player.keyboard.keys}
+            keys.update(axis_steer=message.get("axis_steer"), axis_throttle=message.get("axis_throttle"))
+            player.keyboard.set_keys(keys)
             ki = self.mode == "ki"
             player.drift = not ki and message.get("drift") is True
             player.boost = not ki and message.get("boost") is True
@@ -449,7 +457,7 @@ class RaceRoom:
                     if len(self.players) >= self.max_players:
                         return "Alle Startplätze sind belegt."
                     level = message.get("level", "Sport")
-                    if level not in tuple(BOT_LEVELS):
+                    if level not in self.bot_levels():
                         return "Unbekannte Bot-Stufe."
                     self.join(bot=True).level = level
                 else:
@@ -504,7 +512,9 @@ class RaceRoom:
                 actions = [ki_action(p, self.ki_policy) if p.bot else None for p in moving]
             else:
                 actions = [
-                    None if not p.bot else bot_policy(p) if bot_policy else rule_action(p, moving)
+                    None if not p.bot
+                    else bot_policy(p, moving) if bot_policy and p.level == RL_LEVEL
+                    else rule_action(p, moving)
                     for p in moving
                 ]
             advance_field(moving, actions, self.dt, self.laps, self.elapsed)
@@ -535,6 +545,9 @@ class RaceRoom:
             row["rank"] = i + 1
         return board
 
+    def bot_levels(self) -> tuple:
+        return tuple(BOT_LEVELS) + ((RL_LEVEL,) if self.rl_bots else ())
+
     def message(self):
         board = self.ranked([p.hud() for p in self.players.values()])
         return {
@@ -554,6 +567,7 @@ class RaceRoom:
                 "countdown": round(self.countdown, 2),
                 "elapsed": round(self.elapsed, 2),
                 "race_laps": self.laps,
+                "bot_levels": list(self.bot_levels()),
                 "players": board,
                 "results": self.results,
                 "policy": "KI-Rennen (PPO)" if self.mode == "ki" else "Arcade Multiplayer",
@@ -576,11 +590,20 @@ class RaceRoom:
                 )
 
 
-def advance_field(players, actions, dt, laps, elapsed):
+def advance_field(players, actions, dt, laps, elapsed, contacts=None):
+    """One tick for the whole field. ``contacts`` (a list) receives the index pairs of karts that touched."""
     previous = [p.racer.env.kart.state.copy() for p in players]
     origins = [(p.racer.env.s, p.racer.env.total_progress, p.racer.env.max_progress) for p in players]
     for player, action in zip(players, actions):
         player.step(dt, laps, elapsed, action, defer_laps=True)
+    if contacts is not None:
+        cars = [p.racer.env.kart for p in players]
+        contacts.extend(
+            (i, j)
+            for i in range(len(cars))
+            for j in range(i + 1, len(cars))
+            if swept_contact(cars[i], cars[j], previous[i], previous[j])
+        )
     changed = resolve(players, previous)
     for i, p in enumerate(players):
         env = p.racer.env

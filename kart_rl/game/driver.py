@@ -22,22 +22,37 @@ class KeyboardDriver:
         self.keys = {"left": False, "right": False, "up": False, "down": False}
         self.steer = 0.0
         self.throttle = 0.0
+        self.axis_steer = self.axis_throttle = None  # gamepad axes, see set_keys
         self.steer_rate, self.steer_return, self.throttle_rate = steer_rate, steer_return, throttle_rate
 
     def set_keys(self, keys: dict):
         for k in self.keys:
             if k in keys:
                 self.keys[k] = bool(keys[k])
+        # Gamepad: optional analog axes in [-1, 1]; None (or missing) = keys only
+        self.axis_steer = self._axis(keys.get("axis_steer"))
+        self.axis_throttle = self._axis(keys.get("axis_throttle"))
+
+    @staticmethod
+    def _axis(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
+            return None
+        return float(np.clip(value, -1.0, 1.0))
 
     def release(self):
         for k in self.keys:
             self.keys[k] = False
+        self.axis_steer = self.axis_throttle = None
 
     def action(self, dt: float) -> np.ndarray:
         target = (1.0 if self.keys["left"] else 0.0) - (1.0 if self.keys["right"] else 0.0)  # + = left
+        if target == 0 and self.axis_steer is not None:
+            target = self.axis_steer
         rate = self.steer_rate if target != 0 else self.steer_return
         self.steer += float(np.clip(target - self.steer, -rate * dt, rate * dt))
         target = (1.0 if self.keys["up"] else 0.0) - (1.0 if self.keys["down"] else 0.0)
+        if target == 0 and self.axis_throttle is not None:
+            target = self.axis_throttle
         self.throttle += float(
             np.clip(target - self.throttle, -self.throttle_rate * dt, self.throttle_rate * dt)
         )

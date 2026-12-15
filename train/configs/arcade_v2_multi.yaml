@@ -1,0 +1,46 @@
+# Arcade-Bot, Stufe 2: mehrere Karts pro Raum, gemeinsame Policy (Self-Play + Regelbots).
+# Startet vom Solo-Modell aus Stufe 1 (gleiche 50 Beobachtungen).
+#   python train/train_arcade_multi.py --config train/configs/arcade_v2_multi.yaml
+#   python -m kart_rl.game --arcade --arcade-policy runs/arcade_v2_multi/best.zip --open
+run_name: arcade_v2_multi
+init: runs/arcade_v2/best.zip
+seed: 0
+total_timesteps: 10000000
+torch_threads: 2
+env:
+  rooms: 5
+  learners: 2
+  opponents: 2
+  opponent_mix: {rule: 0.5, snapshot: 0.5}
+  rule_levels: [Club, Sport, Pro]
+  window: 45.0
+  grid_share: 0.3
+  pack_speed_max: 12.0
+  opponent_slots: 3
+  reward_time: 0.2
+  reward_off_track: -20.0
+  reward_steer_change: 0.05
+  stuck_time: 5.0
+  reward_position: 1.0
+  reward_contact: -0.5
+  reward_contact_fault: -3.0
+ppo:
+  # Feintuning: kleinere Lernrate als im Solo-Training, sonst wie arcade_v2
+  learning_rate: 0.0001
+  n_steps: 1024
+  batch_size: 512
+  n_epochs: 10
+  gamma: 0.993
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.001
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  hidden_sizes: [256, 256]
+  activation: tanh
+  log_std_init: -0.5
+snapshot_every: 500000
+snapshot_keep: 5
+checkpoint_every: 1000000
+eval_every: 250000
+eval_levels: [Pro]

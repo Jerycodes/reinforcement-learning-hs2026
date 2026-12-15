@@ -5,12 +5,14 @@
 - baseline replays (centreline, raceline) for comparison
 - eval.csv of the run as JSON (learning curve) and a summary with lap times
 - a copy of runs/strategy_report (phase 2 outlook)
+- arcade-bot chapter: eval.csv of arcade_v2, arcade_v2_multi, arcade_v2_multi2 and rule-bot laps (data/arcade.json)
 - optional fallback GIF of the best lap (--gif)
 
 Everything lands in viewer/show/, because the arcade HTTP server only serves viewer/ and kart_rl/data/.
 
     python scripts/build_show.py                      # run phase1_show, fallback phase1_v2
     python scripts/build_show.py --run phase1_show --steps 200000 1000000 5000000 30000000 --gif
+    python scripts/build_show.py --arcade-only        # only data/arcade.json (seconds)
 """
 
 import argparse
@@ -77,6 +79,66 @@ def num(v):
     return None if math.isnan(x) else round(x, 2)
 
 
+def read_csv(path):
+    with path.open() as f:
+        return list(csv.DictReader(f))
+
+
+def rule_bot_laps():
+    """Isolated 3-lap run per rule-bot level (same loop as scripts/benchmark_arcade.py)."""
+    from kart_rl.game.race import BOT_LEVELS, RaceRoom, advance_field, rule_action
+    out = {}
+    for level in BOT_LEVELS:
+        room = RaceRoom()
+        player = room.join()
+        player.level = level
+        for step in range(18000):
+            advance_field([player], [rule_action(player)], room.dt, 3, (step + 1) * room.dt)
+            if player.finish_time is not None:
+                break
+        laps = [round(t, 2) for t in player.laps]
+        out[level] = {"laps": laps, "best_flying": min(laps[1:]) if len(laps) > 1 else None,
+                      "finished": player.finish_time is not None}
+        room.leave(player.id)
+    return out, round(RaceRoom().dt, 5)
+
+
+def arcade_data():
+    """Arcade-bot chapter: eval.csv of stage 1 (solo) and both multi-agent attempts, plus rule-bot laps."""
+    import yaml
+    track = json.loads((ROOT / "kart_rl/data/roggwil_arcade.json").read_text())
+    c = track["centerline"]
+    length = sum(math.dist(c[i], c[(i + 1) % len(c)]) for i in range(len(c)))  # closed centreline
+    bots, dt = rule_bot_laps()
+    data = {"track": {"name": track["name"], "length_m": round(length, 1), "hz": round(1 / dt)}, "rule_bots": bots}
+    runs = {"solo": "arcade_v2", "multi1": "arcade_v2_multi", "multi2": "arcade_v2_multi2"}
+    for key, run in runs.items():
+        path = ROOT / "runs" / run / "eval.csv"
+        if not path.exists():
+            print(f"warning: {path} missing, chapter arcade stays partly empty")
+            continue
+        cfg = yaml.safe_load((ROOT / "runs" / run / "config.yaml").read_text())
+        meta = {"run": run, "total_timesteps": cfg.get("total_timesteps"),
+                "learning_rate": (cfg.get("ppo") or {}).get("learning_rate")}
+        if key == "solo":
+            rows = [{"steps": int(r["timesteps"]), "wall_s": num(r["wall_s"]), "done": r["episode_done"],
+                     "standing": num(r["standing_lap"]), "flying": num(r["best_flying_lap"]),
+                     "distance": num(r["distance_m"])} for r in read_csv(path)]
+        else:
+            env = cfg.get("env") or {}
+            meta.update({k: env.get(k) for k in ("rooms", "learners", "opponents", "opponent_mix", "window",
+                                                 "reward_contact", "reward_contact_fault", "contact_per_incident")})
+            rows = [{"steps": int(r["timesteps"]), "wall_s": num(r["wall_s"]), "level": r["level"],
+                     "opponents": int(r["opponents"]) if r.get("opponents") else None,
+                     "place": int(r["place"]) if r["place"] else None, "finish_time": num(r["finish_time"]),
+                     "contacts": int(r["contacts"]), "faults": int(r["faults"]),
+                     "solo_flying": num(r["solo_flying_lap"])} for r in read_csv(path)]
+        data[key] = {**meta, "rows": rows}
+        print(f"arcade {key}: runs/{run} ({len(rows)} rows)")
+    (OUT / "data/arcade.json").write_text(json.dumps(data))
+    print(f"wrote {OUT / 'data/arcade.json'}, rule bots {({k: v['best_flying'] for k, v in bots.items()})}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", default="phase1_show", help="run with checkpoints and eval.csv")
@@ -85,10 +147,14 @@ def main():
     ap.add_argument("--steps", type=int, nargs="+", default=[200_000, 1_000_000, 5_000_000, 30_000_000])
     ap.add_argument("--laps", type=int, default=2)
     ap.add_argument("--gif", action="store_true", help="also write viewer/show/fallback.gif (slow)")
+    ap.add_argument("--arcade-only", action="store_true", help="only rebuild data/arcade.json")
     args = ap.parse_args()
 
     (OUT / "replays").mkdir(parents=True, exist_ok=True)
     (OUT / "data").mkdir(parents=True, exist_ok=True)
+    arcade_data()
+    if args.arcade_only:
+        return
     summary = {"references": load_reference_lap_times(), "progress": [], "baselines": {}}
 
     # learning progress: replays of checkpoints

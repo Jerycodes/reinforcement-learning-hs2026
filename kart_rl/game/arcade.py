@@ -62,7 +62,9 @@ class RoomService:
                 if mode == "ki" and self.ki_policy is None:
                     raise ValueError("KI-Rennen ist auf diesem Server nicht verfügbar (keine Policy geladen).")
                 token = secrets.token_urlsafe(18)
-                room = self.rooms[token] = RaceRoom(self.laps, mode=mode, ki_policy=self.ki_policy)
+                room = self.rooms[token] = RaceRoom(
+                    self.laps, mode=mode, ki_policy=self.ki_policy, rl_bots=self.bot_policy is not None
+                )
             elif request.get("type") == "join":
                 token = request.get("room")
                 room = self.rooms.get(token) if isinstance(token, str) else None
@@ -149,7 +151,11 @@ async def serve(args):
     if args.arcade_policy:
         from ..envs.arcade_env import load_arcade_policy
 
-        bot_policy = load_arcade_policy(args.arcade_policy)
+        try:
+            bot_policy = load_arcade_policy(args.arcade_policy)
+            print(f"RL-Bot: Policy {args.arcade_policy}", flush=True)
+        except (OSError, ValueError, KeyError, ImportError) as exc:
+            print(f"RL-Bot nicht verfügbar: {exc}", flush=True)
     ki_policy = None
     if getattr(args, "ki_policy", None):
         try:
