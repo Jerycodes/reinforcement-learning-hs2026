@@ -118,6 +118,12 @@ Browser. Details: `kart_rl/multiuser.py`.
 
 ## Selbst fahren: Mensch gegen KI (Spiel-Modus)
 
+**Neu auf dem Feature-Branch: Arcade-Multiplayer.** Mit
+`python -m kart_rl.game --arcade --http 8031 --ws 8796 --open`
+startet ein agiler Spielmodus mit Drift, Boost und eigenen Karts für bis zu fünf
+Teilnehmende pro privatem Raum, inklusive optionaler Bots. [Steuerung und Mehrspieler-Anleitung](docs/arcade_multiplayer.md).
+Dieser Modus hat eigene Physik und eigene Ergebnisse; das RL-Training bleibt separat.
+
 ```bash
 python -m kart_rl.game --policy runs/phase1_v2/best.zip --name Jeremy --open   # oder im Dashboard «Selbst fahren»
 ```
@@ -161,6 +167,22 @@ python scripts/compare_runs.py                                   # Lernkurven al
 
 Alle Experimente (Sektor-Curriculum, Reward-Varianten, Lidar, Domain Randomization, SAC) sind in
 `docs/experimente.md` beschrieben, inkl. Kurzrecherche, was bei Racing-RL üblich ist.
+
+## Boxenstrategie (Prototyp auf dem Feature-Branch)
+
+Rennen mit einer Reifenmischung, streckenabhängigem Verschleiss und optionalem
+Reifenwechsel: `python scripts/evaluate_strategy.py` erzeugt einen HTML-Vergleich
+unter `runs/strategy_report/index.html` mit Rundenzeiten und Strategieergebnissen.
+Der Boxenservice ist zunächst ein fester Zeitverlust an der Start-/Ziellinie.
+Details und separates PPO-Strategietraining: [Boxenstrategie](docs/boxenstrategie.md).
+Die Reward-Gewichte sind einstellbar; der Report erklärt Zeitkosten, Zielbonus,
+Ausfallstrafe und das Fortschrittsfeedback. Trainingsläufe speichern Episodenmetriken.
+`python scripts/compare_strategy_rewards.py` vergleicht drei Zeitstrafen mit
+gleichen Trainingsbudgets und mehreren Seeds; Details stehen in der Dokumentation.
+Für Jerys tatsächlichen Fahr-PPO ohne Stopps: `python scripts/compare_driving_penalty.py`.
+Versuchsbedingungen: [Fahrtraining mit Zeitstrafe](docs/fahrtraining_zeitstrafe.md).
+Die weitere [Fahrer-Optimierung](docs/fahrer_optimierung.md) liefert eine separat
+validierte Policy unter `runs/driver_validation_v1/winner/` und einen Ergebnisbericht.
 
 ## Projektstruktur
 

@@ -368,6 +368,7 @@ def list_runs(exps: Experiments) -> list[dict]:
 class Handler(http.server.SimpleHTTPRequestHandler):
     exps: Experiments = None  # set in main
     dashboard_html: Path = Path(__file__).with_name("index.html")
+    show_url = "http://localhost:8000/viewer/show/?ws=8765"  # set in main
 
     def log_message(self, *a, **k):  # quiet
         pass
@@ -398,7 +399,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json({"schema": SCHEMA, "base": base, "tips": TIPS, "configs": load_configs(),
                                "cpu_count": os.cpu_count(), "max_envs": multiuser.max_envs(),
                                "multiuser": multiuser.summary(), "references": load_reference_lap_times(),
-                               "defaults": schema_defaults()})
+                               "defaults": schema_defaults(), "show_url": self.show_url})
         if u.path == "/api/runs":
             return self._json(list_runs(self.exps))
         if u.path == "/api/human":
@@ -468,10 +469,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=None, help="default 8080, or KART_RL_PORT_BASE + 80")
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--show-url", default="http://localhost:8000/viewer/show/?ws=8765",
+                    help="presentation page (arcade server of scripts/praesentation.sh), linked in the header")
     args = ap.parse_args()
     if args.port is None:
         args.port = multiuser.dashboard_port()
     Handler.exps = Experiments()
+    Handler.show_url = args.show_url
     handler = functools.partial(Handler, directory=str(ROOT))
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     url = f"http://localhost:{args.port}/"

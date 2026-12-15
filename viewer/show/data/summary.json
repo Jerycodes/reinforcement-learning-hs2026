@@ -1,0 +1,77 @@
+{
+ "references": {
+  "Mittellinien-Fahrer": 71.6,
+  "Ideallinien-Fahrer": 54.6,
+  "Modell-Optimum (Sch\u00e4tzung)": 49.55
+ },
+ "progress": [
+  {
+   "target": 200000,
+   "step": 200000,
+   "file": "replays/step_200000.json",
+   "lap_times": [],
+   "episode_done": "off_track",
+   "distance": 310.8,
+   "duration": 34.45
+  },
+  {
+   "target": 1000000,
+   "step": 1000000,
+   "file": "replays/step_1000000.json",
+   "lap_times": [],
+   "episode_done": "off_track",
+   "distance": 494.0,
+   "duration": 48.35
+  },
+  {
+   "target": 5000000,
+   "step": 5000000,
+   "file": "replays/step_5000000.json",
+   "lap_times": [
+    56.25,
+    54.05
+   ],
+   "episode_done": "laps",
+   "distance": 1279.4,
+   "duration": 110.3
+  },
+  {
+   "target": 30000000,
+   "step": 30000000,
+   "file": "replays/step_30000000.json",
+   "lap_times": [
+    54.45,
+    52.3
+   ],
+   "episode_done": "laps",
+   "distance": 1279.9,
+   "duration": 106.75
+  }
+ ],
+ "baselines": {
+  "centerline": [
+   73.4,
+   71.6
+  ],
+  "raceline": [
+   56.75,
+   54.65
+  ]
+ },
+ "best": {
+  "model": "runs/phase1_v2/best.zip",
+  "lap_times": [
+   54.2,
+   51.85
+  ],
+  "best_flying": 51.85
+ },
+ "curve_run": "phase1_show",
+ "strategy_report": "strategy/index.html",
+ "human": {
+  "laps": 12,
+  "valid": 0,
+  "best": 62.5,
+  "best_valid": false
+ }
+}

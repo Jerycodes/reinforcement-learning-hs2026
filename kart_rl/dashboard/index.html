@@ -49,6 +49,7 @@
   <h1>Kart-RL · Experimente</h1>
   <span id="hdr" style="color:var(--muted)"></span>
   <span class="sp"></span>
+  <a id="showLink" href="http://localhost:8000/viewer/show/?ws=8765" target="_blank" title="läuft nur, wenn scripts/praesentation.sh gestartet ist">Präsentation / KI-Rennen</a>
   <a href="/viewer/" target="_blank">3D-Viewer (Replay)</a>
   <a href="https://github.com/Jerycodes/reinforcement-learning-hs2026/blob/main/docs/experimente.md" target="_blank">docs/experimente.md</a>
 </header>
@@ -132,6 +133,7 @@ function fmtVal(v) { return typeof v === 'number' ? (Number.isInteger(v) ? v.toL
 
 async function loadSchema() {
   const d = await (await fetch('/api/schema')).json();
+  if (d.show_url) $('showLink').href = d.show_url;
   SCHEMA = d.schema; BASE = d.base; CONFIGS = d.configs; DEFAULTS = d.defaults || {};
   const refs = d.references || {};
   REFS = [];

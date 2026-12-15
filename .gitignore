@@ -15,7 +15,9 @@ runs/*/checkpoints/
 runs/*/tensorboard/
 runs/*.log
 replays/*.json
-replays/human/*_demo.json     # demos for learn_from_human.py (big, local)
+# human replays and demos for learn_from_human.py (big, local)
+replays/human/*.json
+runs/*/train.log
 runs/human/game.log
 
 # OS / IDE
