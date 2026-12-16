@@ -129,7 +129,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // ------------------------------------------------------------------ helpers
 const $ = id => document.getElementById(id);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TRACK_URL = club && !kiRace ? '../kart_rl/data/roggwil_arcade.json' : '../kart_rl/data/race_inn_roggwil.json';
+// ?track=arcade: replay on the enlarged arcade track without the arcade lobby (presentation)
+const arcadeTrack = (club && !kiRace) || new URLSearchParams(location.search).get('track') === 'arcade';
+const TRACK_URL = arcadeTrack ? '../kart_rl/data/roggwil_arcade.json' : '../kart_rl/data/race_inn_roggwil.json';
 const RACELINE_URL = '../kart_rl/data/race_inn_roggwil_raceline.json';
 const DEFAULT_REPLAYS = ['../replays/agent.json', '../replays/baseline_raceline.json'];
 const COLORS = [0xff5a36, 0x3fd0ff, 0xffb000, 0x7cff6b, 0xd36bff, 0xffffff];

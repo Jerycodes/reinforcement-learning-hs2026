@@ -2,7 +2,7 @@
 
 Leitfrage: **Was haben wir über RL gelernt, und wie haben wir die Theorie angewendet?**
 
-Pro Folie: Titel = Kernaussage, höchstens 3 Punkte, ein Bild. Dauer ca. 18 min, ohne Folien 10 und 13 ca. 15.
+Pro Folie: Titel = Kernaussage, höchstens 3 Punkte, ein Bild. Dauer ca. 19 min, ohne Folien 10 und 14 ca. 16.
 
 ---
 
@@ -86,10 +86,16 @@ Pro Folie: Titel = Kernaussage, höchstens 3 Punkte, ein Bild. Dauer ca. 18 min,
 - Zustand 50 Werte (30 wie bisher + Boost-Energie, Drift-Ladung, 5 Kart-Daten + 3 Gegner-Plätze à 4, solo leer), Aktionen 4 (Lenken, Gas, Drift, Boost), Reward + Zeitstrafe −0.2/s und +10 im Ziel, 30 Hz mit γ 0.993 = gleicher Horizont, Kart und Reifen pro Episode zufällig
 - Solo: 31.2 s nach 30 Mio Schritten, bester Regelbot 43.0 s
 
-## 13 · Mensch gegen KI, live (2 min, optional)
+## 13 · Zwei Physiken, zwei Fahrstile (1 min)
+**Bild:** zwei Viewer nebeneinander, je eine fliegende Runde: Original (`lap_original.json`, 51.85 s) und Arcade (`lap_arcade.json`, 31.2 s), erzeugt von `scripts/build_show.py`
+- Original: am Grip-Limit, keine Bande erlaubt
+- Arcade: grössere Strecke, Drift und Boost
+- Gleiches Rezept, je eigener MDP, beide von null trainiert
+
+## 14 · Mensch gegen KI, live (2 min, optional)
 **Bild:** Rennen öffnen, oder «KI zuschauen» (Original oder Arcade): die KI fährt allein eine Runde, R = neue Runde
 
-## 14 · Was wir mitnehmen (1 min)
+## 15 · Was wir mitnehmen (1 min)
 1. Die Formulierung des MDP entscheidet
 2. Der Agent optimiert den Reward, nicht unsere Absicht
 3. Deep RL macht stetige Probleme lösbar
@@ -99,7 +105,7 @@ Pro Folie: Titel = Kernaussage, höchstens 3 Punkte, ein Bild. Dauer ca. 18 min,
 ---
 
 ## Offene Punkte
-- Vortragsdauer klären: Folien 10 und 13 streichen?
+- Vortragsdauer klären: Folien 10 und 14 streichen?
 - Mehr menschliche Runden fahren, Clip vom Dreher aufnehmen
 - `arcade.json` neu bauen (enthält erst 1.75 von 4 Mio Schritten)
 - Neue Grafiken: Folien 4, 6, 8, 11

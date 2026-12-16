@@ -56,17 +56,23 @@ Natürlich wollten wir auch selbst gegen die KI fahren, und sind gescheitert. Di
 
 ## 12 · Neue Physik, neu lernen
 
-Neue Physik heisst aber auch neuer MDP. Der Zustand wächst von 30 auf 50 Werte: Dazu kommen die Boost-Energie, die Drift-Ladung und die Daten des gewählten Karts, und es gibt drei Plätze für Gegner in der Nähe, die beim Solo-Training leer bleiben. Bei den Aktionen kommen zu Lenken und Gas noch Drift und Boost dazu. Der Reward bleibt im Kern gleich, also Meter belohnen und die Bande beendet die Episode, neu gibt es eine kleine Zeitstrafe und einen Bonus im Ziel. Weil die Arcade mit 30 statt 20 Hz läuft, haben wir Gamma auf 0.993 erhöht, damit der Agent weiterhin etwa 5 Sekunden vorausschaut. Und Kart und Reifen werden jede Episode zufällig gewählt, damit eine Policy alle Karts fahren kann.
+Neue Physik heisst aber auch neuer MDP. Der Zustand wächst von 30 auf 50 Werte: Dazu kommen Boost-Energie, Drift-Ladung, die Kart-Daten und drei Plätze für Gegner, die solo leer bleiben. Als Aktionen kommen Drift und Boost dazu. Der Reward bleibt im Kern gleich, ergänzt um eine kleine Zeitstrafe und einen Zielbonus. Und weil die Arcade mit 30 statt 20 Hz läuft, haben wir Gamma auf 0.993 erhöht, damit der Horizont bei etwa 5 Sekunden bleibt.
 
-Weil Beobachtung und Aktionen anders sind, passt die alte Policy nicht mehr, wir mussten von vorn trainieren. Allein fährt der Agent nach 30 Millionen Schritten 31.2 Sekunden, der beste handgeschriebene Bot 43.
+Die alte Policy passt da nicht mehr, wir mussten von vorn trainieren. Allein fährt der Agent jetzt 31.2 Sekunden, der beste Regelbot 43.
 
-## 13 · Mensch gegen KI *(optional)*
+## 13 · Zwei Physiken, zwei Fahrstile
+
+*[Beide Runden laufen nebeneinander]*
+
+Hier fahren beide Bots je eine Runde. Links die Original-Physik: Das Kart fährt am Grip-Limit und muss jede Berührung der Bande vermeiden. Rechts die Arcade: grössere Strecke, viel höheres Tempo, und der Bot setzt Drift und Boost selbst ein. Gleiches Rezept, aber zwei eigene MDPs, und beide Fahrstile hat der Agent von null gelernt.
+
+## 14 · Mensch gegen KI *(optional)*
 
 *[Rennen öffnen oder «KI zuschauen»]*
 
 Wer will, kann es jetzt selbst versuchen, mit WASD oder den Pfeiltasten.
 
-## 14 · Was wir mitnehmen
+## 15 · Was wir mitnehmen
 
 Was nehmen wir mit? Die Formulierung des MDP entscheidet. Der Agent optimiert den Reward, nicht unsere Absicht. Deep RL macht stetige Probleme überhaupt erst lösbar. Weil RL so verrauscht ist, zählen nur faire Vergleiche. Und was lernbar ist, ist noch lange nicht spielbar.
 

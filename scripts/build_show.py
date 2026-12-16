@@ -7,6 +7,7 @@
 - a copy of runs/strategy_report (phase 2 outlook)
 - arcade-bot chapter: eval.csv of arcade_v2, arcade_v2_multi, arcade_v2_multi2 and rule-bot laps (data/arcade.json)
 - fastest recorded keyboard lap of a human plus the KI ghost of that session (physics chapter)
+- one flying lap of each bot side by side: phase-1 policy (from replays/best.json) and arcade policy
 - optional fallback GIF of the best lap (--gif)
 
 Everything lands in viewer/show/, because the arcade HTTP server only serves viewer/ and kart_rl/data/.
@@ -140,6 +141,51 @@ def arcade_data():
     print(f"wrote {OUT / 'data/arcade.json'}, rule bots {({k: v['best_flying'] for k, v in bots.items()})}")
 
 
+def flying_lap(trajectory):
+    """Only the second (flying) lap of a 2-lap trajectory, time starting at 0."""
+    idx = [i for i, lap in enumerate(trajectory["lap"]) if lap == 1]
+    if not idx:
+        return trajectory
+    a, b = idx[0], idx[-1] + 1
+    t0 = trajectory["t"][a]
+    out = {k: v[a:b] for k, v in trajectory.items()}
+    out["t"] = [round(t - t0, 3) for t in out["t"]]
+    return out
+
+
+def bot_laps(arcade_model="runs/arcade_v2/best.zip"):
+    """One flying lap per bot for the side-by-side slide: phase-1 policy and arcade policy."""
+    import yaml
+
+    from kart_rl.envs.arcade_env import ArcadeEnv, ArcadeEnvConfig
+
+    best = OUT / "replays/best.json"
+    if best.exists():
+        data = json.loads(best.read_text())
+        save_replay(OUT / "replays/lap_original.json", flying_lap(data["trajectory"]),
+                    meta={**data["meta"], "lap_times": data["meta"]["lap_times"][1:]})
+    model = ROOT / arcade_model
+    if not model.exists():
+        print(f"warning: {arcade_model} missing, no arcade lap")
+        return
+    cfg = yaml.safe_load((model.parent / "config.yaml").read_text())["env"]
+    cfg.update(random_start=False, laps=2, car="Club", tyre="Standard", max_time=200.0)
+    env = ArcadeEnv(ArcadeEnvConfig.from_dict(cfg))
+    policy = load_policy(str(model))
+    obs, _ = env.reset(seed=0)
+    racer_env = env.player.racer.env
+    racer_env.record, racer_env.trajectory = True, []
+    done, info = False, {}
+    while not done:
+        obs, _, term, trunc, info = env.step(policy(obs))
+        done = term or trunc
+    save_replay(OUT / "replays/lap_arcade.json", flying_lap(racer_env.get_trajectory()),
+                meta={"policy": model.parent.name, "lap_times": info.get("lap_times", [])[1:],
+                      "episode_done": info.get("episode_done"), "track": "Roggwil Arcade"})
+    env.close()
+    print(f"bot laps: arcade {info.get('lap_times')}")
+
+
 def human_replays():
     """Copy the session of the fastest human keyboard lap (runs/human/laps.csv) and its KI ghost."""
     laps = ROOT / "runs/human/laps.csv"
@@ -177,6 +223,7 @@ def main():
     arcade_data()
     human = human_replays()
     if args.arcade_only:
+        bot_laps()
         if human and (OUT / "data/summary.json").exists():
             summary = json.loads((OUT / "data/summary.json").read_text())
             summary["human"] = human
@@ -210,6 +257,7 @@ def main():
     # best model with lidar
     res, lidar = drive(load_policy(ROOT / args.best), args.laps, lidar=True)
     write_replay(OUT / "replays/best.json", res, Path(args.best).parent.name, lidar)
+    bot_laps()
     summary["best"] = {"model": args.best, "lap_times": [round(t, 2) for t in res.lap_times],
                        "best_flying": round(min(res.lap_times[1:] or res.lap_times or [math.nan]), 2)}
     print(f"best {args.best}: laps {summary['best']['lap_times']}")
