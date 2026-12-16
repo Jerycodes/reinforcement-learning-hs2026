@@ -30,10 +30,11 @@ seine absolute Position), streng genommen ist es ein *teilweise beobachtbarer* M
 geben ihm deshalb alles mit, was zum Fahren nötig ist (Abstände, Tempo, Kurvenvorschau, letzte
 Aktion) und behandeln es wie einen MDP – so machen es praktisch alle Racing-RL-Projekte.
 
-**Ziel:** Der Agent maximiert den erwarteten *Return*, also die diskontierte Summe der Rewards:
+**Ziel:** Der Agent maximiert den erwarteten *Return*, also die diskontierte Summe der Rewards
+(Schreibweise wie in der Vorlesung, Woche 5, S. 20):
 
 ```
-G_t = r_t + γ·r_{t+1} + γ²·r_{t+2} + …
+G_t = r_{t+1} + γ·r_{t+2} + γ²·r_{t+3} + …
 ```
 
 ## 3. Der Reward im Detail
@@ -99,10 +100,13 @@ Verfahren**: Der Agent kennt die Physik nicht, er lernt nur aus erlebten Überg�
 1. **Sammeln (Rollout):** 8 Umgebungen fahren parallel je 1024 Schritte mit der aktuellen Policy
    (8 × 1024 = 8192 Übergänge pro Update). Parallel nur fürs Tempo – es ist ein Agent.
 2. **Bewerten (Advantage):** Für jeden Schritt: War die Aktion besser oder schlechter als erwartet?
-   A(s,a) = erzielter Return − V(s), berechnet mit GAE (λ = 0.95), das Bias und Varianz ausgleicht.
-   Hier steckt die **Bellman-Gleichung** aus der Vorlesung: V(s) ≈ r + γ·V(s').
+   Das Mass dafür ist der **Vorhersagefehler** aus der Vorlesung (Temporal Differences, Woche 5,
+   S. 36–37): δ = r + γ·V(s') − V(s). Der Advantage ist dieser Fehler über mehrere Schritte
+   gemittelt (GAE, λ = 0.95): λ = 0 wäre reines TD, λ = 1 der Monte-Carlo-Fehler G_t − V(s)
+   (Woche 4, S. 32). Hier steckt die **Bellman-Gleichung**: V(s) ≈ r + γ·V(s').
 3. **Policy verbessern:** Aktionen mit positivem Advantage werden wahrscheinlicher gemacht, mit
-   negativem unwahrscheinlicher. PPO "clippt" die Änderung pro Update (ε = 0.2), damit die Policy
+   negativem unwahrscheinlicher. PPO "clippt" die Änderung pro Update (Clip-Bereich 0.2; in der
+   PPO-Literatur heisst er ε – nicht zu verwechseln mit ε-greedy aus der Vorlesung), damit die Policy
    nicht in einem Schritt zu weit springt – das macht das Training stabil.
 4. **Value-Funktion verbessern:** V(s) wird an die tatsächlich erzielten Returns angepasst
    (Gewicht `vf_coef: 0.5`).
@@ -120,6 +124,28 @@ Stable-Baselines3 – beide liefern vergleichbare Ergebnisse und lassen sich geg
 Verfahren brauchen eine Tabelle über alle Zustände und Aktionen. Unser Zustand hat 30 stetige
 Werte, die Aktion 2 stetige Werte – unendlich viele Kombinationen. Deshalb Funktionsapproximation
 mit neuronalen Netzen und Policy Gradient; die Bellman-Idee lebt in der Value-Funktion weiter.
+
+### Von den Formeln der Vorlesung zu unserem Kart
+
+Folien Prof. Renold, Woche 4 und 5 (Notation wie dort: s, a, r = R(s,a,s'), s', α, γ):
+
+| Vorlesung | Formel | Bei uns |
+|---|---|---|
+| Return (W5, S. 20) | G_t = r_{t+1} + γ·r_{t+2} + γ²·r_{t+3} + … | r = Meter Fortschritt, γ = 0.99 ≈ 5 s Horizont |
+| State-Value (W5, S. 22) | V^π(s) = E_π[G_t ∣ S_t = s] = E_π[r_{t+1} + γ·V^π(S_{t+1}) ∣ S_t = s] | der Critic, ein Netz statt einer Tabelle |
+| Monte-Carlo-Update (W4, S. 32) | V(S_t) ← V(S_t) + α·[G_t − V(S_t)] | Advantage mit λ = 1 |
+| TD-Update (W5, S. 37) | V(s) ← V(s) + α·(r + γ·V(s') − V(s)) | Critic-Training mit dem Vorhersagefehler δ |
+| Q-Learning (W5, S. 40) | Q(s,a) ← Q(s,a) + α·(r + γ·max_{a'} Q(s',a') − Q(s,a)) | nicht anwendbar: stetige Aktionen, kein max, keine Tabelle |
+| ε-greedy (W5, S. 52) | mit Wahrscheinlichkeit ε eine zufällige Aktion | Gauss-Streuung σ der Policy plus Entropie-Bonus |
+
+Die Klammer in der Q-Learning-Formel ist derselbe Vorhersagefehler wie beim TD-Update, nur mit
+Q statt V: «Reward für den Schritt + erwarteter Wert ab s' − bisherige Erwartung ab s». Genau
+diesen Fehler nutzt PPO als Advantage, um die Policy zu verbessern – auf der Folie zum TD-Lernen
+heisst es dazu: «We can update the policy at each time step based on this prediction error.»
+
+Hinweis zur Schreibweise: Auf den Folien steht in der Q-Learning-Formel «argmax». Gemeint ist der
+*Wert* der besten Aktion im nächsten Zustand, also max_{a'} Q(s',a'); argmax wäre die Aktion selbst.
+Die Lernrate α der Tabellen-Formeln entspricht bei uns der Lernrate des Netzes (3·10⁻⁴).
 
 ## 7. Was die Zahlen beim Training bedeuten
 
@@ -169,7 +195,7 @@ Clip und Gamma automatisch (Population Based Training).
 
 - **Episode** – ein Versuch von Reset bis Ende. **Rollout** – die gesammelten Schritte zwischen zwei Updates.
 - **Return** – diskontierte Summe der Rewards ab einem Zeitpunkt. **Value V(s)** – erwarteter Return ab Zustand s.
-- **Advantage A(s,a)** – wie viel besser eine Aktion war als der Durchschnitt in diesem Zustand.
+- **Advantage A(s,a)** – wie viel besser eine Aktion war als erwartet; gemittelter Vorhersagefehler δ = r + γ·V(s') − V(s).
 - **Policy** – Abbildung Zustand → Aktion(sverteilung). **Deterministisch** – Mittelwert statt Ziehen.
 - **On-policy** – PPO lernt nur aus Daten der aktuellen Policy (im Gegensatz zu Q-Learning/SAC mit Replay-Buffer).
 - **Exploration / Exploitation** – Neues ausprobieren vs. Bekanntes ausnutzen; bei uns gesteuert über die Streuung σ und `ent_coef`.

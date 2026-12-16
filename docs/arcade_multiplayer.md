@@ -89,11 +89,11 @@ Referenz (headless, `tests/test_arcade.py::test_ki_bot_drives_three_clean_laps`)
 
 ## KI zuschauen
 
-Mit `&watch` in der URL (z. B. `viewer/index.html?game&arcade&ws=8796&mode=ki&watch`, ohne `mode=ki` für Arcade) öffnet der Server einen Zuschau-Raum: kein Fahrerprofil, kein eigenes Kart, die KI fährt allein eine Runde ab stehendem Start, die Kamera folgt ihr. Original: Phase-1-Policy (`--ki-policy`) mit vollem Gas, Arcade: die Arcade-Policy (`--arcade-policy`), ohne geladenes Modell der Regelbot «Pro». Danach zeigt die Seite die Zeit, `R` oder «Nochmal» startet eine neue Runde (auch mitten in der Runde). Zuschau-Runden landen nicht in `runs/arcade/races.csv`, der Raum nimmt keine weiteren Spieler an. Auf Folie 11 der Präsentation stehen die Links «KI zuschauen» unter beiden Modi.
+Mit `&watch` in der URL (z. B. `viewer/index.html?game&arcade&ws=8796&mode=ki&watch`, ohne `mode=ki` für Arcade) öffnet der Server einen Zuschau-Raum: kein Fahrerprofil, kein eigenes Kart, die KI fährt allein eine Runde ab stehendem Start, die Kamera folgt ihr. Original: Phase-1-Policy (`--ki-policy`) mit vollem Gas, Arcade: die Arcade-Policy (`--arcade-policy`), ohne geladenes Modell der Regelbot «Pro». Danach zeigt die Seite die Zeit, `R` oder «Nochmal» startet eine neue Runde (auch mitten in der Runde). Zuschau-Runden landen nicht in `runs/arcade/races.csv`, der Raum nimmt keine weiteren Spieler an. Auf Folie 13 der Präsentation stehen die Links «KI zuschauen» unter beiden Modi.
 
 ## Präsentation
 
-`scripts/build_show.py` erzeugt die Daten der Präsentationsseite unter `viewer/show/` (Replays von 4 Checkpoints, beste Runde mit Lidar, Baselines, Lernkurve aus `eval.csv`, Kopie des Strategie-Reports, schnellste Tastatur-Runde mit KI-Geist, Arcade-Lernkurven). `scripts/praesentation.sh` startet den Arcade-Server mit KI-Rennen und öffnet `http://localhost:8000/viewer/show/`. 12 Folien nach `docs/praesentation_skizze.md`, wechseln mit Pfeiltasten, Leertaste oder 1 bis 9 und 0 (= Folie 10), `F` = Vollbild.
+`scripts/build_show.py` erzeugt die Daten der Präsentationsseite unter `viewer/show/` (Replays von 4 Checkpoints, beste Runde mit Lidar, Baselines, Lernkurve aus `eval.csv`, Kopie des Strategie-Reports, schnellste Tastatur-Runde mit KI-Geist, Arcade-Lernkurven). `scripts/praesentation.sh` startet den Arcade-Server mit KI-Rennen und öffnet `http://localhost:8000/viewer/show/`. 14 Folien nach `docs/praesentation_skizze.md`, wechseln mit Pfeiltasten, Leertaste oder 1 bis 9 und 0 (= Folie 10), `F` = Vollbild.
 
 ## Gemeinsame Simulation und Training
 

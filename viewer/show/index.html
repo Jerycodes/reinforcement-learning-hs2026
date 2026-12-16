@@ -99,6 +99,27 @@
   #fallback { position:fixed; inset:64px 0 0 0; z-index:4; background:#0b161bf2; display:flex; align-items:center; justify-content:center; }
   #fallback[hidden] { display:none; }
   #fallback img { max-width:92%; max-height:92%; border-radius:18px; }
+  /* use case + lecture formulas */
+  .cases { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:14px; margin:auto 0; }
+  .case { border:1px solid var(--line); border-radius:22px; background:var(--card); padding:2.2vh 1.6vw; display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .case h3 { margin:0; font:italic 900 clamp(20px,1.7vw,28px) "Arial Black",Roboto,sans-serif; letter-spacing:-.02em; }
+  .case h3 b { color:var(--lime); margin-right:10px; }
+  .case p { margin:0; font-size:clamp(15px,1.2vw,19px); }
+  .case .proof { margin-top:auto; padding-top:10px; color:var(--muted); font-size:clamp(13px,1vw,15px); }
+  .case .proof::before { content:"im Projekt: "; color:var(--lime); font-weight:700; }
+  .src { color:#7f9896; font-size:12px; margin:0; }
+  .formula { border:1px solid var(--line); border-radius:22px; background:var(--card); padding:2vh 1.6vw; display:flex; flex-direction:column; gap:10px; }
+  .formula h3 { margin:0; font:800 13px Roboto,sans-serif; letter-spacing:.16em; color:var(--lime); }
+  .formula h3 em { font-style:normal; color:var(--muted); font-weight:600; letter-spacing:0; margin-left:6px; }
+  .eq { font:600 clamp(20px,1.85vw,31px) "Cambria Math","STIX Two Math","Times New Roman",serif; text-align:center; white-space:nowrap; }
+  .eq .r { color:#ff8a65; } .eq .next { color:#3fd0ff; } .eq .now { color:#ffb000; }
+  .terms { display:flex; justify-content:center; gap:22px; flex-wrap:wrap; font-size:clamp(13px,1vw,16px); color:var(--muted); }
+  .terms span::before { content:"■ "; } .terms .r::before { color:#ff8a65; } .terms .next::before { color:#3fd0ff; } .terms .now::before { color:#ffb000; }
+  .quote { margin:0; font-style:italic; color:var(--fg); text-align:center; font-size:clamp(15px,1.15vw,18px); }
+  .map { width:100%; border-collapse:collapse; font-size:clamp(14px,1.15vw,18px); }
+  .map th { text-align:left; color:var(--muted); font-weight:600; font-size:13px; padding:4px 8px; border-bottom:1px solid var(--line); }
+  .map td { padding:7px 8px; border-bottom:1px solid #20363c; vertical-align:top; }
+  .map td:first-child { color:var(--muted); white-space:nowrap; }
   /* lessons, tables, diagrams */
   .mdp { border-collapse:collapse; font-size:clamp(16px,1.3vw,21px); margin-bottom:22px; }
   .mdp th { text-align:left; color:var(--lime); padding:8px 18px 8px 0; white-space:nowrap; vertical-align:top; }
@@ -142,9 +163,29 @@
     <div class="stage"><div class="frame" data-viewer="replay=show/replays/best.json&cam=chase&trail=0"><span class="tag">Trainierte Policy, beste Runde</span></div></div>
   </section>
 
+  <section data-title="Use Case">
+    <div class="text">
+      <p class="kicker">2 · USE CASE · 1 MIN</p>
+      <h1>Was ein Unternehmen davon hat</h1>
+      <ul class="points">
+        <li>Zielkunde: Race-Inn Roggwil<small>Indoor-Kartbahn, 640 m, Firmen-Events und Rennen</small></li>
+        <li>Gleiches Prinzip in der Formel 1<small>2026: rund die Hälfte der Leistung ist elektrisch, lernende Software entscheidet mit, wann sie eingesetzt wird</small></li>
+      </ul>
+      <p class="src" style="margin-top:22px">Quellen F1: formula1.com (Regeln 2026), the-race.com (Juli 2026)</p>
+    </div>
+    <div class="stage">
+      <div class="cases">
+        <div class="case"><h3><b>1</b>Fahrer-Coaching</h3><p>Kundinnen und Kunden sehen ihre Linie, Bremspunkte und ihr Tempo neben der KI und fahren gegen sie als Geist.</p><p class="proof">3D-Viewer, Replays, Spiel gegen die Policy</p></div>
+        <div class="case"><h3><b>2</b>Rennstrategie</h3><p>Boxenstopps bei Firmen-Events und Langstreckenrennen planen. In der F1 dasselbe Problem: wann wie viel Energie einsetzen.</p><p class="proof">Boxenstrategie als eigener MDP (Folie 10)</p></div>
+        <div class="case"><h3><b>3</b>Attraktion</h3><p>«Fahr gegen die KI» als Spiel für Besucher, allein oder mit bis zu fünf Personen im Raum.</p><p class="proof">Arcade-Modus mit Bots und Mehrspieler</p></div>
+        <div class="case"><h3><b>4</b>Machbarkeit</h3><p>Strecke aus dem öffentlichen Streckenplan, Training in rund einer Stunde auf einem Laptop, ohne GPU. Alles läuft im Browser.</p><p class="proof">30 Mio Schritte ≈ 65 min (MacBook, CPU)</p></div>
+      </div>
+    </div>
+  </section>
+
   <section data-title="MDP">
     <div class="text">
-      <p class="kicker">2 · THEORIE: MDP · 1.5 MIN</p>
+      <p class="kicker">3 · THEORIE: MDP · 1.5 MIN</p>
       <h1>Das Problem als MDP</h1>
       <table class="mdp">
         <tr><th>Zustand s</th><td>30 Werte: Lidar, Tempo, Kurven voraus</td></tr>
@@ -180,7 +221,7 @@
 
   <section data-title="Reward">
     <div class="text">
-      <p class="kicker">3 · THEORIE: REWARD · 1.5 MIN</p>
+      <p class="kicker">4 · THEORIE: REWARD · 1.5 MIN</p>
       <h1>Man bekommt, was man belohnt</h1>
       <ul class="points">
         <li>Nur Fortschritt belohnt<small>die Ideallinie entsteht von selbst</small></li>
@@ -208,13 +249,48 @@
     </div>
   </section>
 
+  <section data-title="Q-Learning">
+    <div class="text">
+      <p class="kicker">5 · THEORIE: VORLESUNG → KART · 2 MIN</p>
+      <h1>Gleicher Fehler, anderes Werkzeug</h1>
+      <ul class="points">
+        <li>Q-Learning lernt Q(s,a)<small>eine Tabelle mit einem Wert pro Zustand und Aktion, dazu das max über alle Aktionen</small></li>
+        <li>Bei uns unmöglich<small>Zustand und Aktion sind stetig: unendlich viele Zeilen, kein max</small></li>
+        <li>Der Vorhersagefehler bleibt<small>er trainiert unseren Critic und verbessert die Policy</small></li>
+      </ul>
+    </div>
+    <div class="stage" style="justify-content:center">
+      <div class="formula">
+        <h3>Q-LEARNING <em>Vorlesung Woche 5, S. 40</em></h3>
+        <div class="eq">Q(s,a) ← Q(s,a) + α · [ <span class="r">r</span> + <span class="next">γ · max<sub>a′</sub> Q(s′,a′)</span> − <span class="now">Q(s,a)</span> ]</div>
+        <div class="terms"><span class="r">Reward für den Schritt s → s′</span><span class="next">erwarteter Wert ab s′, beste Aktion</span><span class="now">bisherige Erwartung ab s</span></div>
+      </div>
+      <div class="formula">
+        <h3>VORHERSAGEFEHLER <em>Temporal Differences, S. 36–37</em></h3>
+        <div class="eq">δ = <span class="r">r</span> + <span class="next">γ · V(s′)</span> − <span class="now">V(s)</span></div>
+        <p class="quote">«We can update the policy at each time step based on this prediction error.»</p>
+      </div>
+      <div class="formula">
+        <h3>VON DER VORLESUNG ZU UNSEREM KART</h3>
+        <table class="map">
+          <tr><th>Vorlesung</th><th>bei uns (PPO, Actor-Critic)</th></tr>
+          <tr><td>Tabelle Q(s,a)</td><td>Netz: Actor π(a∣s) wählt, Critic V(s) bewertet</td></tr>
+          <tr><td>max über Aktionen</td><td>entfällt: die Policy gibt Lenken und Gas direkt aus</td></tr>
+          <tr><td>Vorhersagefehler δ</td><td>Advantage: δ über mehrere Schritte gemittelt (λ = 0.95)</td></tr>
+          <tr><td>Lernrate α</td><td>3·10⁻⁴ für die Netz-Gewichte</td></tr>
+          <tr><td>ε-greedy</td><td>Gauss-Streuung σ und Entropie-Bonus</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section data-title="PPO">
     <div class="text">
-      <p class="kicker">4 · THEORIE: POLICY GRADIENT · 2 MIN</p>
+      <p class="kicker">6 · THEORIE: POLICY GRADIENT · 2 MIN</p>
       <h1>Von der Tabelle zum Netz</h1>
       <ul class="points">
         <li>Q-Tabelle unmöglich<small>Zustand und Aktion sind stetig: Funktionsapproximation</small></li>
-        <li>Actor-Critic mit PPO<small>Critic V(s) nach Bellman, Advantage = besser als erwartet</small></li>
+        <li>Actor-Critic mit PPO<small>Critic V(s) nach Bellman, Advantage = Vorhersagefehler: besser als erwartet</small></li>
         <li>PPO selbst implementiert<small>und gegen Stable-Baselines3 geprüft</small></li>
       </ul>
     </div>
@@ -242,10 +318,10 @@
           <text class="sub" x="620" y="284" text-anchor="middle">erwarteter Return ab hier</text>
           <text class="sub" x="620" y="304" text-anchor="middle">V(s) ≈ r + γ·V(s′)</text>
           <rect x="20" y="350" width="720" height="74" rx="14" fill="#14262d" stroke="#3d5a5d"/>
-          <text x="40" y="381">Advantage  A = Return − V(s)</text>
+          <text x="40" y="381">Advantage A ← Vorhersagefehler δ = r + γ·V(s′) − V(s)</text>
           <text class="sub" x="40" y="406">A &gt; 0: Aktion wahrscheinlicher, A &lt; 0: unwahrscheinlicher</text>
-          <text x="470" y="381">Clipping ε = 0.2</text>
-          <text class="sub" x="470" y="406">kleine, stabile Updates</text>
+          <text x="520" y="381">Clip-Bereich 0.2</text>
+          <text class="sub" x="520" y="406">kleine, stabile Updates</text>
         </svg>
       </div>
     </div>
@@ -253,7 +329,7 @@
 
   <section data-title="Lernverlauf">
     <div class="text">
-      <p class="kicker">5 · LERNVERLAUF · 1.5 MIN</p>
+      <p class="kicker">7 · LERNVERLAUF · 1.5 MIN</p>
       <h1>Vom Abflug zur Rundenzeit</h1>
       <ul class="points" id="progressPoints"></ul>
       <p class="lesson">Lernkurve verrauscht: bestes Modell nach Rundenzeit wählen, nicht nach Return.</p>
@@ -267,7 +343,7 @@
 
   <section data-title="Experimente">
     <div class="text">
-      <p class="kicker">6 · EXPERIMENTE · 1 MIN</p>
+      <p class="kicker">8 · EXPERIMENTE · 1 MIN</p>
       <h1>Nur faire Vergleiche zählen</h1>
       <ul class="points">
         <li>Seeds streuen stärker als der Effekt<small>0.2 s zwischen Seeds, 0.02 s Effekt</small></li>
@@ -289,7 +365,7 @@
 
   <section data-title="Ergebnis">
     <div class="text">
-      <p class="kicker">7 · ERGEBNIS · 1 MIN</p>
+      <p class="kicker">9 · ERGEBNIS · 1 MIN</p>
       <h1>Schneller als die Ideallinie</h1>
       <ul class="points">
         <li>Ohne die Linie je gesehen zu haben</li>
@@ -301,7 +377,7 @@
 
   <section data-title="Boxenstrategie">
     <div class="text">
-      <p class="kicker">8 · NEUER MDP · 1 MIN</p>
+      <p class="kicker">10 · NEUER MDP · 1 MIN</p>
       <h1>Gleiches Werkzeug, anderes Problem</h1>
       <ul class="points">
         <li>Eine Entscheidung pro Runde<small>weiterfahren oder Reifen wechseln</small></li>
@@ -321,7 +397,7 @@
 
   <section data-title="Physik">
     <div class="text">
-      <p class="kicker">9 · MENSCH UND PHYSIK · 1.5 MIN</p>
+      <p class="kicker">11 · MENSCH UND PHYSIK · 1.5 MIN</p>
       <h1>Echte Physik ist für Menschen unfahrbar</h1>
       <ul class="points">
         <li>Die KI dosiert stufenlos, 20-mal pro Sekunde<small>die Tastatur kennt nur an oder aus</small></li>
@@ -344,7 +420,7 @@
 
   <section data-title="Arcade">
     <div class="text">
-      <p class="kicker">10 · NEUE PHYSIK · 2 MIN</p>
+      <p class="kicker">12 · NEUE PHYSIK · 2 MIN</p>
       <h1>Neue Physik, neu lernen</h1>
       <ul class="points">
         <li>Neue Physik = neuer MDP<small>50 Werte, 4 Aktionen: Training von vorn</small></li>
@@ -360,7 +436,7 @@
 
   <section data-title="Live">
     <div class="text">
-      <p class="kicker">11 · LIVE · 2 MIN</p>
+      <p class="kicker">13 · LIVE · 2 MIN</p>
       <h1>Mensch gegen KI</h1>
       <ul class="points">
         <li>WASD oder Pfeiltasten<small>R = zurücksetzen (+3 s)</small></li>
@@ -379,7 +455,7 @@
 
   <section data-title="Fazit">
     <div class="text">
-      <p class="kicker">12 · FAZIT · 1 MIN</p>
+      <p class="kicker">14 · FAZIT · 1 MIN</p>
       <h1>Was wir mitnehmen</h1>
       <p class="note">Grenzen: nur Simulation, eine Strecke, wenige Seeds.</p>
     </div>
@@ -496,7 +572,7 @@ function buildProgress() {
   const first = rows.find(r => lap(r) != null), bestRow = rows.reduce((a, r) => lap(r) != null && (!a || lap(r) < lap(a)) ? r : a, null);
   $('progressPoints').innerHTML = (first ? `<li>Erste ganze Runde nach ${fmtSteps(first.steps)} Schritten<small>davor nur Abflüge</small></li>` : '')
     + (bestRow ? `<li>${fmtTime(lap(bestRow))} nach ${fmtSteps(bestRow.steps)} Schritten<small>Exploration früh sichtbar, später sauber</small></li>` : '')
-    + (summary.best?.best_flying ? `<li>Bestes Modell ${fmtTime(summary.best.best_flying)}<small>gleiche Config, anderer Seed: Streuung siehe Folie 6</small></li>` : '');
+    + (summary.best?.best_flying ? `<li>Bestes Modell ${fmtTime(summary.best.best_flying)}<small>gleiche Config, anderer Seed: Streuung siehe Folie 8</small></li>` : '');
   $('legend').innerHTML = progress.map((p, i) =>
     `<button data-i="${i}" aria-pressed="${i === progress.length - 1}"><i style="background:${COLORS[i]}"></i>${fmtSteps(p.step)} <small>${describe(p)}</small></button>`).join('');
   $('legend').onclick = e => { const b = e.target.closest('button'); if (b) follow(+b.dataset.i); };
