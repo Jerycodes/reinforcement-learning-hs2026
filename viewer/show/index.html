@@ -423,14 +423,22 @@
       <p class="kicker">12 · NEUE PHYSIK · 2 MIN</p>
       <h1>Neue Physik, neu lernen</h1>
       <ul class="points">
-        <li>Neue Physik = neuer MDP<small>50 Werte, 4 Aktionen: Training von vorn</small></li>
+        <li>Neue Physik = neuer MDP<small>andere Beobachtung, andere Aktionen: die alte Policy passt nicht, Training von vorn</small></li>
+        <li>Gleiches Rezept<small>Fortschritt belohnen, Bande beendet die Episode, gleicher Horizont ≈ 5 s</small></li>
         <li id="arcSolo">Solo schneller als jeder Regelbot</li>
-        <li>Gegen andere Karts: kein Fortschritt<small>zu hohe Lernrate verlernte die Solo-Runde, Gegner zu schwach für ein Lernsignal</small></li>
       </ul>
     </div>
     <div class="stage">
       <div class="curve grow"><svg id="arcCurve" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div>
-      <div class="panel"><h3>GEGEN ANDERE KARTS<em>Start → Ende, pro Rennen</em></h3><table class="cmp" id="arcMultiTable"></table></div>
+      <div class="panel"><h3>DER NEUE MDP<em>Original → Arcade</em></h3>
+        <table class="map">
+          <tr><th></th><th>Original</th><th>Arcade</th></tr>
+          <tr><td>Zustand s</td><td>30 Werte: Lidar, Tempo, Kurven voraus</td><td>50 Werte: + Boost-Energie, Drift-Ladung, Kart-Daten (5) + 3 Gegner-Plätze à 4, solo leer</td></tr>
+          <tr><td>Aktion a</td><td>Lenken, Gas/Bremse</td><td>+ Drift, Boost (je an/aus)</td></tr>
+          <tr><td>Reward r</td><td>+1 pro Meter, −20 Bande</td><td>+ −0.2 pro Sekunde, +10 im Ziel, Strafe für Lenk-Zappeln</td></tr>
+          <tr><td>Takt, γ</td><td>20 Hz, 0.99</td><td>30 Hz, 0.993: gleicher Horizont</td></tr>
+          <tr><td>Episode</td><td>fliegender Start</td><td>fliegender Start, Kart und Reifen zufällig</td></tr>
+        </table></div>
     </div>
   </section>
 
@@ -637,31 +645,13 @@ function buildBars() {
 // ---------------------------------------------------------------- slide 10: arcade
 // Everything comes from data/arcade.json (scripts/build_show.py); a value missing there stays empty.
 // function declarations (hoisted): buildArcade() runs above, before this point is reached
-function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
 function buildArcade() {
-  if (!arcade) { $('arcMultiTable').innerHTML = '<tr><td class="missing">Daten fehlen: python scripts/build_show.py --arcade-only</td></tr>'; return; }
+  if (!arcade) { $('arcCurve').innerHTML = '<text x="450" y="140" text-anchor="middle">Daten fehlen: python scripts/build_show.py --arcade-only</text>'; return; }
   const soloRows = arcade.solo?.rows || [], bots = arcade.rule_bots || {};
   const bestSolo = Math.min(...soloRows.map(r => r.flying).filter(v => v != null));
   const bestBot = Math.min(...Object.values(bots).map(b => b.best_flying).filter(v => v != null));
   if (isFinite(bestSolo)) $('arcSolo').innerHTML = `Solo: ${bestSolo.toFixed(1)} s<small>bester Regelbot ${isFinite(bestBot) ? bestBot.toFixed(1) + ' s' : '–'}</small>`;
   drawArcadeCurve(soloRows, bots, bestSolo);
-  // multi-agent attempts: first and last evaluation, averaged over the races of that evaluation
-  const ends = m => {
-    if (!m?.rows?.length) return null;
-    const by = new Map();
-    for (const r of m.rows) by.set(r.steps, [...(by.get(r.steps) || []), r]);
-    const steps = [...by.keys()].sort((x, y) => x - y), st = rs => ({
-      solo: rs[0].solo_flying, contacts: mean(rs.map(r => r.contacts)), faults: mean(rs.map(r => r.faults)),
-      wins: rs.filter(r => r.place === 1).length / rs.length });
-    return { steps: steps.at(-1), a: st(by.get(steps[0])), z: st(by.get(steps.at(-1))) };
-  };
-  const cols = [['Versuch 1', ends(arcade.multi1)], ['Versuch 2', ends(arcade.multi2)]].filter(c => c[1]);
-  const cell = (x, y, fmt, lower = true) => `<td class="${x === y ? '' : (y < x) === lower ? 'better' : 'worse'}">${fmt(x)} → ${fmt(y)}</td>`;
-  const t = v => v == null ? '–' : `${v.toFixed(1)} s`, n = v => v.toFixed(1), pct = v => `${Math.round(v * 100)} %`;
-  $('arcMultiTable').innerHTML = `<tr><th></th>${cols.map(([k, c]) => `<th>${k} · ${fmtSteps(c.steps)}</th>`).join('')}</tr>`
-    + `<tr><td>Solo-Runde</td>${cols.map(([, c]) => cell(c.a.solo, c.z.solo, t)).join('')}</tr>`
-    + `<tr><td>Kontakte</td>${cols.map(([, c]) => cell(c.a.contacts, c.z.contacts, n)).join('')}</tr>`
-    + `<tr><td>Siege</td>${cols.map(([, c]) => cell(c.a.wins, c.z.wins, pct, false)).join('')}</tr>`;
 }
 
 function drawArcadeCurve(rows, bots, bestSolo) {
@@ -674,7 +664,7 @@ function drawArcadeCurve(rows, bots, bestSolo) {
   const maxSteps = Math.max(...rows.map(r => r.steps)), minSteps = Math.min(...rows.map(r => r.steps));
   const e0 = Math.log10(minSteps), lx = v => L + (Math.log10(Math.max(v, minSteps)) - e0) / (Math.log10(maxSteps) - e0) * (W - L - R);
   const ly = v => T + (hi - Math.min(v, hi)) / (hi - lo) * (H - T - B);
-  let out = `<text x="${L}" y="16" style="fill:#d6ff59;font-weight:800;letter-spacing:.16em">STUFE 1 · SOLO</text>`
+  let out = `<text x="${L}" y="16" style="fill:#d6ff59;font-weight:800;letter-spacing:.16em">LERNKURVE · SOLO</text>`
     + `<text x="${L + 140}" y="16">Punkte: fliegende Runde je Auswertung · Linie: bisher beste (runs/${arcade.solo.run})</text>`;
   for (let t = Math.ceil(lo / 5) * 5; t <= hi; t += 5) out += `<line x1="${L}" x2="${W - R}" y1="${ly(t)}" y2="${ly(t)}" stroke="#2a4248"/><text x="${L - 8}" y="${ly(t) + 4}" text-anchor="end">${t} s</text>`;
   for (const s of [3e5, 1e6, 3e6, 1e7, 3e7].filter(s => s >= minSteps && s <= maxSteps * 1.01)) out += `<text x="${lx(s)}" y="${H - 14}" text-anchor="middle">${fmtSteps(s)}</text>`;

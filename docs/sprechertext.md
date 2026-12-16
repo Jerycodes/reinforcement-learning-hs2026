@@ -56,7 +56,9 @@ Natürlich wollten wir auch selbst gegen die KI fahren, und sind gescheitert. Di
 
 ## 12 · Neue Physik, neu lernen
 
-Neue Physik heisst aber auch neuer MDP, also mussten wir von vorn trainieren. Allein fährt der Agent jetzt 31.2 Sekunden, der beste handgeschriebene Bot 43. Gegen andere Karts kam er dagegen nicht weiter: Mit zu hoher Lernrate hat er seine Solo-Runde verlernt, und gegen zu schwache Gegner gab es schlicht nichts zu lernen.
+Neue Physik heisst aber auch neuer MDP. Der Zustand wächst von 30 auf 50 Werte: Dazu kommen die Boost-Energie, die Drift-Ladung und die Daten des gewählten Karts, und es gibt drei Plätze für Gegner in der Nähe, die beim Solo-Training leer bleiben. Bei den Aktionen kommen zu Lenken und Gas noch Drift und Boost dazu. Der Reward bleibt im Kern gleich, also Meter belohnen und die Bande beendet die Episode, neu gibt es eine kleine Zeitstrafe und einen Bonus im Ziel. Weil die Arcade mit 30 statt 20 Hz läuft, haben wir Gamma auf 0.993 erhöht, damit der Agent weiterhin etwa 5 Sekunden vorausschaut. Und Kart und Reifen werden jede Episode zufällig gewählt, damit eine Policy alle Karts fahren kann.
+
+Weil Beobachtung und Aktionen anders sind, passt die alte Policy nicht mehr, wir mussten von vorn trainieren. Allein fährt der Agent nach 30 Millionen Schritten 31.2 Sekunden, der beste handgeschriebene Bot 43.
 
 ## 13 · Mensch gegen KI *(optional)*
 

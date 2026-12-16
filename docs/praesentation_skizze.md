@@ -81,10 +81,10 @@ Pro Folie: Titel = Kernaussage, höchstens 3 Punkte, ein Bild. Dauer ca. 18 min,
 | Extras | keine | Drift, Boost |
 
 ## 12 · Neue Physik, neu lernen (2 min)
-**Bild:** Lernkurve Arcade, Tabelle Multi-Agent
-- Neue Physik = neuer MDP (50 Werte, 4 Aktionen): Die alte Policy passt nicht, Training von vorn
+**Bild:** Lernkurve Arcade, Tabelle MDP Original → Arcade
+- Neue Physik = neuer MDP: Die alte Policy passt nicht, Training von vorn
+- Zustand 50 Werte (30 wie bisher + Boost-Energie, Drift-Ladung, 5 Kart-Daten + 3 Gegner-Plätze à 4, solo leer), Aktionen 4 (Lenken, Gas, Drift, Boost), Reward + Zeitstrafe −0.2/s und +10 im Ziel, 30 Hz mit γ 0.993 = gleicher Horizont, Kart und Reifen pro Episode zufällig
 - Solo: 31.2 s nach 30 Mio Schritten, bester Regelbot 43.0 s
-- Gegen andere Karts: kein Fortschritt. Versuch 1 verlernte die Solo-Runde (zu hohe Lernrate), Gegner zu schwach für ein Lernsignal
 
 ## 13 · Mensch gegen KI, live (2 min, optional)
 **Bild:** Rennen öffnen, oder «KI zuschauen» (Original oder Arcade): die KI fährt allein eine Runde, R = neue Runde
