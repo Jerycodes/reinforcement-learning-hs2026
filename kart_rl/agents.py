@@ -11,9 +11,9 @@ from .evaluation import Policy
 def load_policy(path: str | Path, deterministic: bool = True) -> Policy:
     path = Path(path)
     if path.suffix == ".zip":
-        from stable_baselines3 import PPO
+        from .checkpoints import load_ppo_for_inference
 
-        model = PPO.load(path, device="cpu")
+        model = load_ppo_for_inference(path)  # works across Python versions (Mac 3.14 <-> Windows 3.12)
 
         def policy(obs: np.ndarray) -> np.ndarray:
             a, _ = model.predict(obs, deterministic=deterministic)

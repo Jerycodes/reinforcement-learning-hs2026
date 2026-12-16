@@ -237,7 +237,9 @@ async def main_async(args):
 
 
 def main():
-    from .. import multiuser  # personal port block on shared machines (KART_RL_PORT_BASE)
+    from .. import multiuser, procs  # personal port block on shared machines (KART_RL_PORT_BASE)
+
+    procs.stop_like_ctrl_c()  # the dashboard stops this server like Ctrl+C
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy", default="baseline:raceline", help="ghost: model file (.zip/.pt) or baseline:raceline|centerline")

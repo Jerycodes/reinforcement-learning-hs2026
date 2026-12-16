@@ -22,7 +22,6 @@ import functools
 import http.server
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -33,7 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
-from kart_rl import multiuser
+from kart_rl import multiuser, procs
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "train" / "configs"
@@ -271,7 +270,7 @@ class Experiments:
         log.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')}  {' '.join(cmd)}\n")
         log.flush()
         proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT,
-                                start_new_session=True, env={**os.environ, "PYTHONUNBUFFERED": "1"})
+                                env={**os.environ, "PYTHONUNBUFFERED": "1"}, **procs.child_kwargs())
         self.procs[name] = {"proc": proc, "cmd": " ".join(cmd), "ws_port": ws_port,
                             "started": time.time(), "trainer": trainer}
         return {"name": name, "pid": proc.pid, "ws_port": ws_port, "cmd": " ".join(cmd)}
@@ -279,8 +278,8 @@ class Experiments:
     def view(self, name: str) -> dict:
         """Start the live server for a finished model (replaces a previous one)."""
         prev = self.procs.pop("__view__", None)
-        if prev and prev["proc"].poll() is None:
-            os.killpg(os.getpgid(prev["proc"].pid), signal.SIGINT)
+        if prev:
+            procs.interrupt(prev["proc"])
         model = next((p for p in (RUNS_DIR / name / "best.zip", RUNS_DIR / name / "best.pt") if p.exists()), None)
         if model is None:
             raise FileNotFoundError(f"kein best.zip in runs/{name}")
@@ -288,7 +287,7 @@ class Experiments:
         cmd = [sys.executable, "-m", "kart_rl.live.server", "--policy", str(model.relative_to(ROOT)),
                "--ws", str(ws_port), "--http", "0"]
         proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
+                                **procs.child_kwargs())
         self.procs["__view__"] = {"proc": proc, "cmd": " ".join(cmd), "ws_port": ws_port, "started": time.time(),
                                   "trainer": "view"}
         return {"ws_port": ws_port, "model": str(model.relative_to(ROOT))}
@@ -296,8 +295,8 @@ class Experiments:
     def game(self, name: str, driver: str = "du") -> dict:
         """Start the game server (keyboard vs. this run's best model as ghost)."""
         prev = self.procs.pop("__game__", None)
-        if prev and prev["proc"].poll() is None:
-            os.killpg(os.getpgid(prev["proc"].pid), signal.SIGINT)
+        if prev:
+            procs.interrupt(prev["proc"])
         model = next((p for p in (RUNS_DIR / name / "best.zip", RUNS_DIR / name / "best.pt") if p.exists()), None)
         if model is None:
             raise FileNotFoundError(f"kein best.zip in runs/{name}")
@@ -306,8 +305,8 @@ class Experiments:
                "--ws", str(ws_port), "--http", "0"]
         (RUNS_DIR / "human").mkdir(parents=True, exist_ok=True)
         log = open(RUNS_DIR / "human" / "game.log", "a")
-        proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT,
+                                env={**os.environ, "PYTHONUNBUFFERED": "1"}, **procs.child_kwargs())
         self.procs["__game__"] = {"proc": proc, "cmd": " ".join(cmd), "ws_port": ws_port, "started": time.time(),
                                   "trainer": "game"}
         return {"ws_port": ws_port, "model": str(model.relative_to(ROOT))}
@@ -316,8 +315,7 @@ class Experiments:
         info = self.procs.get(name)
         if not info or info["proc"].poll() is not None:
             return False
-        os.killpg(os.getpgid(info["proc"].pid), signal.SIGINT)  # like Ctrl+C: saves last.zip
-        return True
+        return procs.interrupt(info["proc"])  # like Ctrl+C: the trainer saves last.zip
 
     def status(self, name: str) -> dict | None:
         info = self.procs.get(name)

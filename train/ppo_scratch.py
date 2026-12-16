@@ -173,8 +173,9 @@ def main():
         cfg["n_envs"] = args.n_envs
     if args.seed is not None:
         cfg["seed"] = args.seed
-    from kart_rl import multiuser
+    from kart_rl import multiuser, procs
 
+    procs.stop_like_ctrl_c()  # the dashboard's Stop = Ctrl+C (Windows: Ctrl+Break)
     if args.stream_port is None:
         args.stream_port = multiuser.ws_port()
     if args.http_port is None:

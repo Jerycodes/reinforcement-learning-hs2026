@@ -239,8 +239,8 @@ def load_arcade_policy(path):
         raise ValueError(
             "Inkompatibles Modell: KartArcade-v2 mit 38 (+4 je Gegner) Beobachtungen und 4 Aktionen erforderlich."
         )
-    from stable_baselines3 import PPO
+    from ..checkpoints import load_ppo_for_inference
 
-    model = PPO.load(path, device="cpu")
+    model = load_ppo_for_inference(path)  # works across Python versions
     slots = extra // OPPONENT_VALUES
     return lambda player, opponents=(): model.predict(observation(player, opponents, slots), deterministic=True)[0]

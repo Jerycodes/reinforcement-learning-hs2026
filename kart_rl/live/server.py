@@ -242,8 +242,9 @@ def main():
     ap.add_argument("--speed", type=float, default=1.0, help="simulation speed factor (0 = max)")
     ap.add_argument("--open", action="store_true", help="open the viewer in the browser")
     args = ap.parse_args()
-    from .. import multiuser
+    from .. import multiuser, procs
 
+    procs.stop_like_ctrl_c()  # the dashboard stops this server like Ctrl+C
     if args.ws is None:
         args.ws = multiuser.ws_port()
     if args.http is None:

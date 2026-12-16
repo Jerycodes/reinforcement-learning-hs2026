@@ -294,6 +294,9 @@ def main():
     ap.add_argument("--threads", type=int, default=None,
                     help="PyTorch threads for the PPO update (default: KART_RL_THREADS / KART_RL_MAX_ENVS / all cores)")
     args = ap.parse_args()
+    from kart_rl import procs
+
+    procs.stop_like_ctrl_c()  # the dashboard's Stop = Ctrl+C (Windows: Ctrl+Break)
     if args.stream_port is None:
         args.stream_port = multiuser.ws_port()
     if args.http_port is None:
